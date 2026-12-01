@@ -1,0 +1,21 @@
+{
+ "data": [
+  {
+   "id": 2,
+   "name": "Demo Cafe - Airport",
+   "address": "Terminal 2, Departures Level",
+   "status": 1
+  },
+  {
+   "id": 1,
+   "name": "Al-Qubaisi Test Restaurant",
+   "address": "",
+   "status": 1
+  }
+ ],
+ "meta": {
+  "page": 1,
+  "limit": 100,
+  "total": 2
+ }
+}

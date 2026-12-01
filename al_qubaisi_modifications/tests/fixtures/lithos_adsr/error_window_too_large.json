@@ -1,0 +1,15 @@
+{
+ "status_code": 400,
+ "body": {
+  "status": "error",
+  "statusCode": 400,
+  "timestamp": "2026-12-01T08:43:08.523Z",
+  "path": "/api/v1/partner/reports/daily-sales?storeId=2&from=2026-10-02&to=2026-12-01&companyId=1033",
+  "message": "The requested date range is larger than the 31 day maximum.",
+  "code": "partner.window_too_large",
+  "params": {
+   "maxDays": 31
+  },
+  "correlationId": "5938b1f6-ac4a-4eee-8cd8-3efe050af2e8"
+ }
+}
