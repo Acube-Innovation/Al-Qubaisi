@@ -36,10 +36,22 @@ frappe.ui.form.on("Employee Documents Detail", {
 
 const CARD_STYLES = {
 	green: { bg: "rgba(34, 197, 94, 0.08)", border: "rgba(34, 197, 94, 0.45)", accent: "#16a34a" },
-	yellow: { bg: "rgba(234, 179, 8, 0.10)", border: "rgba(234, 179, 8, 0.55)", accent: "#b45309" },
+	yellow: {
+		bg: "rgba(234, 179, 8, 0.10)",
+		border: "rgba(234, 179, 8, 0.55)",
+		accent: "#b45309",
+	},
 	red: { bg: "rgba(239, 68, 68, 0.08)", border: "rgba(239, 68, 68, 0.45)", accent: "#dc2626" },
-	blue: { bg: "rgba(59, 130, 246, 0.08)", border: "rgba(59, 130, 246, 0.45)", accent: "#2563eb" },
-	gray: { bg: "rgba(148, 163, 184, 0.10)", border: "rgba(148, 163, 184, 0.45)", accent: "#64748b" },
+	blue: {
+		bg: "rgba(59, 130, 246, 0.08)",
+		border: "rgba(59, 130, 246, 0.45)",
+		accent: "#2563eb",
+	},
+	gray: {
+		bg: "rgba(148, 163, 184, 0.10)",
+		border: "rgba(148, 163, 184, 0.45)",
+		accent: "#64748b",
+	},
 };
 
 const STATUS_COLOR = {
@@ -92,9 +104,10 @@ function render_document_cards(frm) {
 		render_document_cards(frm);
 
 		frappe.show_alert({
-			message: __("Renewal row added for {0}. Enter the new Reference No and Expiry Date, then save.", [
-				old_row.document_type,
-			]),
+			message: __(
+				"Renewal row added for {0}. Enter the new Reference No and Expiry Date, then save.",
+				[old_row.document_type]
+			),
 			indicator: "green",
 		});
 	});
@@ -109,7 +122,9 @@ function is_row_expired(row) {
 function build_card(frm, row) {
 	const esc = frappe.utils.escape_html;
 	const today = frappe.datetime.get_today();
-	const days_left = row.expiry_date ? frappe.datetime.get_day_diff(row.expiry_date, today) : null;
+	const days_left = row.expiry_date
+		? frappe.datetime.get_day_diff(row.expiry_date, today)
+		: null;
 
 	const color = STATUS_COLOR[row.status] || "gray";
 	const style = CARD_STYLES[color];
@@ -153,7 +168,10 @@ function build_card(frm, row) {
 		  )}">${frappe.utils.icon("attachment", "sm")}</a>`
 		: "";
 
-	const subtitle = [row.reference_no, row.issuing_authority].filter(Boolean).map(esc).join(" · ");
+	const subtitle = [row.reference_no, row.issuing_authority]
+		.filter(Boolean)
+		.map(esc)
+		.join(" · ");
 
 	return `
 		<div class="emp-doc-card" data-row="${esc(row.name || "")}"

@@ -9,9 +9,7 @@ def resolve_branch_customer(branch):
 	"""Return the branch-customer mapped to a given Branch (custom_is_branch = 1)."""
 	if not branch:
 		return None
-	return frappe.db.get_value(
-		"Customer", {"custom_branch": branch, "custom_is_branch": 1}, "name"
-	)
+	return frappe.db.get_value("Customer", {"custom_branch": branch, "custom_is_branch": 1}, "name")
 
 
 @frappe.whitelist()

@@ -19,7 +19,11 @@ frappe.ui.form.on("Lithos Store", {
 			frappe.set_route("lithos-sync-console", { store: frm.doc.store_id })
 		);
 
-		frm.add_custom_button(__("Ledger Readiness"), () => lithos_store_readiness(frm), __("Ledger"));
+		frm.add_custom_button(
+			__("Ledger Readiness"),
+			() => lithos_store_readiness(frm),
+			__("Ledger")
+		);
 		if (frm.doc.ledger_from_date) {
 			frm.add_custom_button(
 				__("Post Ledger"),
@@ -33,7 +37,9 @@ frappe.ui.form.on("Lithos Store", {
 						.then((r) =>
 							lithos_store_queued(
 								r.message,
-								__("Days without a Sales Invoice are posted; pending consumption is retried.")
+								__(
+									"Days without a Sales Invoice are posted; pending consumption is retried."
+								)
 							)
 						),
 				__("Ledger")
@@ -73,10 +79,10 @@ frappe.ui.form.on("Lithos Store", {
 				lithos_store_confirm_move(frm)
 			);
 			frm.dashboard.set_headline_alert(
-				__("This store's history is to be re-posted into {0} (D3). Until then it posts into {1}.", [
-					frm.doc.move_to_company.bold(),
-					frm.doc.company.bold(),
-				]),
+				__(
+					"This store's history is to be re-posted into {0} (D3). Until then it posts into {1}.",
+					[frm.doc.move_to_company.bold(), frm.doc.company.bold()]
+				),
 				"orange"
 			);
 		}
@@ -115,7 +121,9 @@ function lithos_store_confirm_move(frm) {
 			const defaults = Object.entries(p.defaults)
 				.map(
 					([key, value]) =>
-						`<li>${frappe.meta.get_label("Lithos Store", key)}: ${esc(value || "–")}</li>`
+						`<li>${frappe.meta.get_label("Lithos Store", key)}: ${esc(
+							value || "–"
+						)}</li>`
 				)
 				.join("");
 
@@ -175,7 +183,9 @@ function lithos_store_readiness(frm) {
 				? `<p>${__("Before a Ledger From Date can be set:")}</p><ul>${result.problems
 						.map((p) => `<li>${esc(p)}</li>`)
 						.join("")}</ul>`
-				: `<p class="text-success">${__("The company and store are ready for the ledger.")}</p>`;
+				: `<p class="text-success">${__(
+						"The company and store are ready for the ledger."
+				  )}</p>`;
 			const items = result.without_bom.length
 				? `<p>${__(
 						"{0} of {1} items sold in the last 30 days have no BOM and are not stock items, so nothing would be issued for them (D9):",
@@ -187,9 +197,11 @@ function lithos_store_readiness(frm) {
 				  )}</th></tr></thead><tbody>${result.without_bom
 						.map(
 							(i) =>
-								`<tr><td><a href="/app/item/${encodeURIComponent(i.item_code)}">${esc(
+								`<tr><td><a href="/app/item/${encodeURIComponent(
 									i.item_code
-								)}</a> ${esc(i.item_name || "")}</td><td class="text-right">${format_number(
+								)}">${esc(i.item_code)}</a> ${esc(
+									i.item_name || ""
+								)}</td><td class="text-right">${format_number(
 									i.qty,
 									null,
 									0
@@ -199,7 +211,9 @@ function lithos_store_readiness(frm) {
 								)}</td></tr>`
 						)
 						.join("")}</tbody></table>`
-				: `<p>${__("Every item sold in the last 30 days has a BOM or is issued directly.")}</p>`;
+				: `<p>${__(
+						"Every item sold in the last 30 days has a BOM or is issued directly."
+				  )}</p>`;
 			frappe.msgprint({
 				title: __("Ledger readiness: store {0}", [frm.doc.store_id]),
 				message: problems + items,

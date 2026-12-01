@@ -277,11 +277,4 @@ override_doctype_dashboards = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
-fixtures = [
-    {
-        "dt": "Accounting Dimension",
-        "filters": [
-            ["document_type", "=", "Branch"]
-        ]
-    }
-]
+fixtures = [{"dt": "Accounting Dimension", "filters": [["document_type", "=", "Branch"]]}]

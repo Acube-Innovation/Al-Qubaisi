@@ -83,7 +83,12 @@ class LithosSyncConsole {
 				},
 				change,
 			}),
-			brand: this.page.add_field({ fieldname: "brand", label: __("Brand"), fieldtype: "Data", change }),
+			brand: this.page.add_field({
+				fieldname: "brand",
+				label: __("Brand"),
+				fieldtype: "Data",
+				change,
+			}),
 			from_date: this.page.add_field({
 				fieldname: "from_date",
 				label: __("From Date"),
@@ -119,7 +124,9 @@ class LithosSyncConsole {
 		this.page.add_inner_button(__("Re-post Held"), () =>
 			this.run_action(
 				"repost_held",
-				__("Re-post the held days in this view? Map their items in the Lithos Item Workbench first.")
+				__(
+					"Re-post the held days in this view? Map their items in the Lithos Item Workbench first."
+				)
 			)
 		);
 		this.page.add_inner_button(__("Post Ledger"), () =>
@@ -130,11 +137,21 @@ class LithosSyncConsole {
 				)
 			)
 		);
-		this.page.add_menu_item(__("Lithos Control Tower"), () => frappe.set_route("lithos-control-tower"));
-		this.page.add_menu_item(__("Lithos Item Workbench"), () => frappe.set_route("lithos-item-workbench"));
-		this.page.add_menu_item(__("Sync Runs"), () => frappe.set_route("List", "Lithos Sync Run"));
-		this.page.add_menu_item(__("Sync Logs"), () => frappe.set_route("List", "Lithos Sync Log"));
-		this.page.add_menu_item(__("Lithos Stores"), () => frappe.set_route("List", "Lithos Store"));
+		this.page.add_menu_item(__("Lithos Control Tower"), () =>
+			frappe.set_route("lithos-control-tower")
+		);
+		this.page.add_menu_item(__("Lithos Item Workbench"), () =>
+			frappe.set_route("lithos-item-workbench")
+		);
+		this.page.add_menu_item(__("Sync Runs"), () =>
+			frappe.set_route("List", "Lithos Sync Run")
+		);
+		this.page.add_menu_item(__("Sync Logs"), () =>
+			frappe.set_route("List", "Lithos Sync Log")
+		);
+		this.page.add_menu_item(__("Lithos Stores"), () =>
+			frappe.set_route("List", "Lithos Store")
+		);
 		this.page.add_menu_item(__("LithosPOS Settings"), () =>
 			frappe.set_route("Form", "LithosPOS Settings")
 		);
@@ -167,7 +184,9 @@ class LithosSyncConsole {
 		this.$body.html(`
 			${this.summary_html(summary)}
 			${this.legend_html(summary)}
-			<div class="lithos-grid-wrap">${stores.length ? this.grid_html(days, stores) : this.empty_html()}</div>
+			<div class="lithos-grid-wrap">${
+				stores.length ? this.grid_html(days, stores) : this.empty_html()
+			}</div>
 			${this.runs_html(runs)}
 		`);
 	}
@@ -181,13 +200,20 @@ class LithosSyncConsole {
 		}</div>
 			</div>`;
 		return `<div class="lithos-cards">
-			${card(__("Synced Yesterday"), s.synced_yesterday, s.live, s.synced_yesterday < s.live ? "red" : "")}
+			${card(
+				__("Synced Yesterday"),
+				s.synced_yesterday,
+				s.live,
+				s.synced_yesterday < s.live ? "red" : ""
+			)}
 			${card(
 				__("{0}-day Gate", [s.gate_days]),
 				s.gate,
 				s.live,
 				"",
-				__("Live stores with {0} days in a row reconciled and no unmapped line.", [s.gate_days])
+				__("Live stores with {0} days in a row reconciled and no unmapped line.", [
+					s.gate_days,
+				])
 			)}
 			${card(__("Held Days"), s.held, undefined, s.held ? "yellow" : "")}
 			${card(__("Failed Days"), s.failed, undefined, s.failed ? "red" : "")}
@@ -228,7 +254,16 @@ class LithosSyncConsole {
 	}
 
 	legend_html(summary) {
-		const items = ["Posted", "Draft", "Held", "Changed", "No sales", "Failed", "Missing", "Not live"];
+		const items = [
+			"Posted",
+			"Draft",
+			"Held",
+			"Changed",
+			"No sales",
+			"Failed",
+			"Missing",
+			"Not live",
+		];
 		return `<div class="lithos-legend">${items
 			.map(
 				(status) =>
@@ -236,14 +271,17 @@ class LithosSyncConsole {
 						LITHOS_CELL_STATUS[status].colour
 					}"></span>${__(status)}</span>`
 			)
-			.join("")}<span><span class="lithos-swatch lithos-green lithos-other-company"></span>${__(
+			.join(
+				""
+			)}<span><span class="lithos-swatch lithos-green lithos-other-company"></span>${__(
 			"In another company (re-post pending)"
 		)}</span>${(summary.ledger_stores ? Object.entries(LITHOS_LEDGER_DOTS) : [])
 			.map(
 				([status, colour]) =>
-					`<span><span class="lithos-ledger-dot lithos-dot-${colour}"></span>${__("Ledger: {0}", [
-						__(status),
-					])}</span>`
+					`<span><span class="lithos-ledger-dot lithos-dot-${colour}"></span>${__(
+						"Ledger: {0}",
+						[__(status)]
+					)}</span>`
 			)
 			.join("")}</div>`;
 	}
@@ -267,13 +305,19 @@ class LithosSyncConsole {
 					: `<span class="indicator-pill gray" title="${__(
 							"Days in a row reconciled with no unmapped line"
 					  )}">${store.streak} / ${this.data.summary.gate_days}</span>`;
-				const cells = days.map((day) => this.cell_html(store, day, store.cells[day])).join("");
+				const cells = days
+					.map((day) => this.cell_html(store, day, store.cells[day]))
+					.join("");
 				return `<tr>
 					<td class="lithos-store-col">
 						<div><a href="/app/lithos-store/${encodeURIComponent(store.name)}">${esc(store.name)}</a>
 							<span class="lithos-outlet">${esc(store.outlet_name || "")}</span></div>
-						<div class="text-muted small">${esc(store.company)}${store.sync_enabled ? "" : " · " + __("sync off")}${
-					store.move_to_company ? " · " + __("moves to {0}", [esc(store.move_to_company)]) : ""
+						<div class="text-muted small">${esc(store.company)}${
+					store.sync_enabled ? "" : " · " + __("sync off")
+				}${
+					store.move_to_company
+						? " · " + __("moves to {0}", [esc(store.move_to_company)])
+						: ""
 				}</div>
 						<div>${gate}</div>
 					</td>${cells}</tr>`;
@@ -319,8 +363,12 @@ class LithosSyncConsole {
 				(run) => `<tr>
 					<td><a href="/app/lithos-sync-run/${run.name}">${run.name}</a></td>
 					<td>${__(run.trigger)}</td>
-					<td><span class="indicator-pill ${LITHOS_RUN_COLOURS[run.status] || "gray"}">${__(run.status)}</span></td>
-					<td>${frappe.datetime.str_to_user(run.from_date)} – ${frappe.datetime.str_to_user(run.to_date)}</td>
+					<td><span class="indicator-pill ${LITHOS_RUN_COLOURS[run.status] || "gray"}">${__(
+					run.status
+				)}</span></td>
+					<td>${frappe.datetime.str_to_user(run.from_date)} – ${frappe.datetime.str_to_user(
+					run.to_date
+				)}</td>
 					<td>${run.stores_done || 0} / ${run.store_count || 0}</td>
 					<td>${run.days_posted || 0}</td>
 					<td>${run.days_held || 0}</td>
@@ -349,7 +397,9 @@ class LithosSyncConsole {
 		const esc = frappe.utils.escape_html;
 		const link = (doctype, name) =>
 			name
-				? `<a href="/app/${frappe.router.slug(doctype)}/${encodeURIComponent(name)}">${esc(name)}</a>`
+				? `<a href="/app/${frappe.router.slug(doctype)}/${encodeURIComponent(name)}">${esc(
+						name
+				  )}</a>`
 				: "–";
 		const money = (value) => format_currency(value || 0, "AED");
 		const rows = [
@@ -373,7 +423,9 @@ class LithosSyncConsole {
 				0,
 				[
 					__("Ledger"),
-					cell.ledger_due ? __("Not posted yet: use Post Ledger") : __(cell.ledger_status),
+					cell.ledger_due
+						? __("Not posted yet: use Post Ledger")
+						: __(cell.ledger_status),
 				],
 				[__("Sales Invoice"), link("Sales Invoice", cell.sales_invoice)],
 				[__("Consumption"), link("Stock Entry", cell.consumption_entry)],
@@ -391,7 +443,9 @@ class LithosSyncConsole {
 		}
 
 		const dialog = new frappe.ui.Dialog({
-			title: `${store.name} ${store.outlet_name || ""} · ${frappe.datetime.str_to_user(day)}`,
+			title: `${store.name} ${store.outlet_name || ""} · ${frappe.datetime.str_to_user(
+				day
+			)}`,
 			fields: [{ fieldtype: "HTML", fieldname: "details" }],
 		});
 		dialog.fields_dict.details.$wrapper.html(
@@ -478,14 +532,16 @@ class LithosSyncConsole {
 	}
 
 	call(method, args) {
-		return frappe.call({ method: LITHOS_CONSOLE_API + method, args, freeze: true }).then((r) => {
-			frappe.show_alert({
-				message: __("Queued {0}. The grid updates as each store finishes.", [
-					`<a href="/app/lithos-sync-run/${r.message}">${r.message}</a>`,
-				]),
-				indicator: "blue",
+		return frappe
+			.call({ method: LITHOS_CONSOLE_API + method, args, freeze: true })
+			.then((r) => {
+				frappe.show_alert({
+					message: __("Queued {0}. The grid updates as each store finishes.", [
+						`<a href="/app/lithos-sync-run/${r.message}">${r.message}</a>`,
+					]),
+					indicator: "blue",
+				});
+				this.refresh_soon();
 			});
-			this.refresh_soon();
-		});
 	}
 }
