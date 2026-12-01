@@ -100,9 +100,12 @@ jobs:
           bench setup requirements --dev
           bench new-site --db-root-password root --admin-password admin test_site
           bench --site test_site install-app erpnext
-          # A site that has not run the setup wizard has no item groups, and LithosPOS Settings
-          # defaults POS Item Group to "Finished Goods": create both before installing the app.
-          bench --site test_site execute frappe.client.insert --kwargs '{"doc": {"doctype": "Item Group", "item_group_name": "All Item Groups", "is_group": 1}}'
+          # ERPNext's own test setup: completes the setup wizard with a test company, so the
+          # masters test records need (item groups, warehouse types...) exist. Frappe only runs
+          # before_tests hooks of the app under test, so call ERPNext's here.
+          bench --site test_site execute erpnext.setup.utils.before_tests
+          # LithosPOS Settings defaults its POS Item Group to "Finished Goods", which the wizard
+          # does not create; install-app fails on that link without it.
           bench --site test_site execute frappe.client.insert --kwargs '{"doc": {"doctype": "Item Group", "item_group_name": "Finished Goods", "parent_item_group": "All Item Groups"}}'
           bench --site test_site install-app al_qubaisi_modifications
           bench build
