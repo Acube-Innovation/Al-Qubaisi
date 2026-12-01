@@ -1,32 +1,37 @@
 # Copyright (c) 2026, Acube Innoivations Pvt Limited and contributors
 # For license information, please see license.txt
 
-"""LithosPOS ADSR -> Branch Sales sync.
+"""LithosPOS ADSR API v1 -> Branch Sales sync.
 
-Pulls the per-day item summary from the LithosPOS openApi and posts it as a
-submitted Branch Sales, one document per store per trading day.
+Posts each LithosPOS store's trading day as one submitted Branch Sales, built from the
+item lines of ``GET /v1/reports/items``. The client and the API's quirks live in
+lithos_adsr.py; this module decides what happens to each store-day.
 
-Behaviour of the upstream feed, verified against 14 months of live responses for
-stores 141 / 126 / 142. Several points are counter-intuitive:
+The data model (hybrid, decided 1 Dec 2026):
 
-* ``adsr_item_summery`` wraps its payload in ``{"status", "data", "msg"}``.
-  The sibling ``/adsr`` endpoint does not - it returns a bare array. The useful
-  error text arrives in the body of an HTTP 400, so the body is read first.
-* ``data`` is grouped by ``(Date, Type)``. Only ``Sale`` and ``Void_Sale`` have
-  ever been observed, and they are *disjoint*: ``Sale`` already excludes voids.
-  ``Void_Sale`` is therefore ignored, not subtracted - subtracting double-counts.
-* The group-level ``Net`` is tax **inclusive** while an item-level ``Net`` is tax
-  **exclusive**, so an item ``Net`` maps straight onto Branch Sales Item ``amount``.
-* The group header disagrees with its own items by a fil or two, so reconciliation
-  is done against the sum of the item rows, never against the header.
-* Ranges longer than 31 days are rejected outright.
+* Item lines come from the items report, one call per store-day, converted to the same
+  group shape the legacy openApi feed produced (Items[].Item/Barcode/Qty/Net/Tax). So
+  item mapping, build_rows, re-post and the Workbench work unchanged, and days held
+  under the legacy feed stay re-postable.
+* ``/reports/daily-sales`` is read once per 31-day window to know which days traded; a
+  day it leaves out had no trading and needs no further calls. Its figures are stored
+  on the log for information only: it double-counts discounts and includes tips and
+  charges, so it cannot be the control total.
+* The control total is the bill-level sales report: a day whose item net differs from
+  its bills' taxable total by more than the Settings tolerance is held, and nothing posts
+  until it is re-pulled or reviewed.
+* Refunds are recorded (adsr_refund), not posted. Voided bills never reach the API's
+  figures, so void_total is no longer written.
+* LithosPOS recommends pulling after the trading day closes (04:00-06:00 store time) with
+  a 7-day look-back, so late corrections are picked up.
 
-How a run works (M4, M5). Every trigger - the 02:00 schedule, a Quick Sync, a
+How a run works (M4, M5). Every trigger - the 05:00 schedule, a Quick Sync, a
 backfill, an hourly retry - creates a Lithos Sync Run and queues one background job
 per store, so one slow or failing store never holds up the others. A job pulls its
 range in 31-day windows and writes each store-day in its own transaction, recording
 the result on that day's Lithos Sync Log. The store row is locked while a day is
-written, so two runs that overlap can never post the same day twice.
+written, so two runs that overlap can never post the same day twice. An error that no
+retry can fix (a revoked key, a withdrawn approval) stops the store's job at once.
 """
 
 import json
@@ -34,13 +39,11 @@ import re
 from collections import Counter, namedtuple
 
 import frappe
-import requests
 from frappe import _
 from frappe.utils import (
 	add_days,
 	add_to_date,
 	cint,
-	date_diff,
 	escape_html,
 	flt,
 	get_url,
@@ -52,17 +55,16 @@ from frappe.utils import (
 
 from al_qubaisi_modifications.al_qubaisi_modifications.doctype.lithos_sync_log.lithos_sync_log import log_name
 from al_qubaisi_modifications.api import resolve_branch_customer
-
-ENDPOINT = "adsr_item_summery"
-SALE = "Sale"
-VOID_SALE = "Void_Sale"
-
-# Longer ranges are refused by the API ("Date interwell should less than or equal to 1 month").
-MAX_RANGE_DAYS = 31
-
-# (connect, read). A missing timeout would wedge the single background worker
-# indefinitely on a hung socket, taking the other daily jobs down with it.
-REQUEST_TIMEOUT = (10, 60)
+from al_qubaisi_modifications.lithos_adsr import (
+	RECON_BASIS,
+	ADSRClient,
+	LithosAPIError,
+	bill_totals,
+	is_zero_day,
+	reconcile,
+	to_group,
+	windows,
+)
 
 # One store's whole range runs in one job: a 301-day backfill is ten pulls and 301 posts.
 JOB_TIMEOUT = 3600
@@ -131,7 +133,18 @@ def get_settings():
 # What the sync needs to know about one store for one run.
 StoreTarget = namedtuple(
 	"StoreTarget",
-	["store_id", "branch", "company", "customer", "cost_center", "sync_from_date", "sync_policy"],
+	[
+		"store_id",
+		"branch",
+		"company",
+		"customer",
+		"cost_center",
+		"sync_from_date",
+		"sync_policy",
+		"company_id",
+	],
+	# company_id is the store's own LithosPOS Company ID; blank means the Settings one.
+	defaults=(None,),
 )
 
 
@@ -158,11 +171,21 @@ def get_store_targets(store_ids=None):
 			row.cost_center,
 			row.sync_from_date,
 			row.sync_policy,
+			row.lithos_company_id,
 		)
 		for row in frappe.get_all(
 			"Lithos Store",
 			filters=filters,
-			fields=["name", "branch", "company", "customer", "cost_center", "sync_from_date", "sync_policy"],
+			fields=[
+				"name",
+				"branch",
+				"company",
+				"customer",
+				"cost_center",
+				"sync_from_date",
+				"sync_policy",
+				"lithos_company_id",
+			],
 			order_by="name",
 		)
 	]
@@ -188,65 +211,6 @@ def record_status(target, day, status, message=None):
 		},
 		update_modified=False,
 	)
-
-
-def fetch_item_summary(settings, store_id, from_date, to_date):
-	"""Return the raw ``data`` groups for a store over an inclusive date range."""
-	if date_diff(to_date, from_date) >= MAX_RANGE_DAYS:
-		frappe.throw(_("LithosPOS accepts a maximum range of {0} days.").format(MAX_RANGE_DAYS))
-
-	url = f"{(settings.base_url or '').rstrip('/')}/{store_id}/{ENDPOINT}"
-	response = requests.post(
-		url,
-		json={"from": f"{getdate(from_date)} 00:00:00", "to": f"{getdate(to_date)} 23:59:59"},
-		headers={
-			"Content-Type": "application/json",
-			"key": settings.get_password("api_key"),
-			"keyid": settings.get_password("api_keyid"),
-		},
-		timeout=REQUEST_TIMEOUT,
-	)
-
-	# Read the body before the status code raises - a 400 carries the reason.
-	try:
-		payload = response.json()
-	except ValueError:
-		response.raise_for_status()
-		frappe.throw(
-			_("LithosPOS returned a non-JSON response for store {0} ({1}).").format(
-				store_id, response.status_code
-			)
-		)
-
-	# A failure can arrive with HTTP 200, so trust "status" rather than the code.
-	if payload.get("status") != "success":
-		frappe.throw(
-			_("LithosPOS rejected the request for store {0}: {1}").format(
-				store_id, payload.get("msg") or response.status_code
-			)
-		)
-
-	return payload.get("data") or []
-
-
-def split_groups(groups, store_id=None):
-	"""Index the ``Sale`` and ``Void_Sale`` groups by date, flagging any other type."""
-	sales, voids, unknown = {}, {}, set()
-	for group in groups:
-		group_type = group.get("Type")
-		if group_type == SALE:
-			sales[getdate(group.get("Date"))] = group
-		elif group_type == VOID_SALE:
-			voids[getdate(group.get("Date"))] = group
-		else:
-			unknown.add(group_type)
-
-	if unknown:
-		frappe.log_error(
-			title=f"LithosPOS: unknown group type ({store_id})",
-			message=f"Ignored unrecognised Type value(s): {sorted(unknown)}",
-		)
-	return sales, voids
 
 
 def item_totals(group):
@@ -591,6 +555,27 @@ class RunContext:
 		# Branch Sales this run already took to the ledger; the catch-up leaves them alone.
 		self.ledger_seen = set()
 		self._resolver = None
+		self._client = None
+		# A LithosAPIError no retry can fix for this store (revoked key, withdrawn approval).
+		# Once set, the job stops calling the API and fails the remaining days.
+		self.fatal = None
+		self.fatal_log = None
+
+	@property
+	def company_id(self):
+		return self.target.company_id or self.settings.company_id
+
+	@property
+	def client(self):
+		"""The store's ADSR client, made on first use so jobs that never call the API need no key."""
+		if not self._client:
+			self._client = ADSRClient(self.settings, self.company_id)
+		return self._client
+
+	@property
+	def tolerance(self):
+		value = self.settings.reconciliation_tolerance
+		return 0.05 if value is None else flt(value)
 
 	def day_resolver(self):
 		if not self._resolver:
@@ -644,13 +629,19 @@ def finish_log(log, target):
 	record_status(target, log.posting_date, log.status, log.branch_sales or log.hold_reason or log.message)
 
 
-def process_day(ctx, day, group, void_total=0.0):
-	"""Post one store-day, or record why not, on its Lithos Sync Log. The caller commits."""
+def process_day(ctx, day, group, adsr=None):
+	"""Post one store-day, or record why not, on its Lithos Sync Log. The caller commits.
+
+	``adsr`` carries the day's daily-sales row and bill totals (``daily``, ``totals``). It
+	is None only when re-posting a day held under the legacy feed, which has neither, so
+	that day skips reconciliation.
+	"""
 	target, day = ctx.target, getdate(day)
 	lock_store(target.store_id)
 
 	lines, net, tax = item_totals(group)
 	log = get_log(target, day)
+	notes = [] if adsr else [_("No daily-sales total (legacy day): reconciliation skipped.")]
 	log.update(
 		{
 			"company": target.company,
@@ -659,14 +650,15 @@ def process_day(ctx, day, group, void_total=0.0):
 			"rows_received": lines,
 			"lithos_net": net,
 			"lithos_tax": tax,
-			"void_total": void_total,
 			"payload": json.dumps(group, indent=1) if group else None,
 			"last_attempt": now_datetime(),
 			"hold_reason": None,
-			"message": None,
+			"message": "\n".join(notes) or None,
 			"error_log": None,
 		}
 	)
+	# Recorded on posted days too, for information; only an unposted day is held for it.
+	recon_reasons = apply_adsr(log, adsr, lines, net, ctx.tolerance)
 
 	existing = existing_sales(target.store_id, day)
 	if existing:
@@ -675,8 +667,12 @@ def process_day(ctx, day, group, void_total=0.0):
 		return log
 
 	log.update({"branch_sales": None, "erpnext_net": 0, "unmapped_lines": 0, "lines_without_bom": 0})
-	if not group:
-		log.update({"status": NO_SALES, "ignored_amount": 0})
+	if not lines:
+		log.update({"ignored_amount": 0})
+		if recon_reasons:
+			log.update({"status": HELD, "hold_reason": "\n".join(recon_reasons)})
+		else:
+			log.update({"status": NO_SALES})
 		finish_log(log, target)
 		return log
 
@@ -692,14 +688,16 @@ def process_day(ctx, day, group, void_total=0.0):
 		}
 	)
 
-	reasons = hold_reasons(built, ctx.hold_without_bom)
+	# A variance is listed first: it says the lines themselves are in doubt.
+	reasons = recon_reasons + hold_reasons(built, ctx.hold_without_bom)
 	if reasons:
 		log.update({"status": HELD, "hold_reason": "\n".join(reasons)})
 		finish_log(log, target)
 		return log
 
 	if not built.rows:
-		log.update({"status": NO_SALES, "message": _("Every line is set to Ignored in the Lithos Item Map.")})
+		notes.append(_("Every line is set to Ignored in the Lithos Item Map."))
+		log.update({"status": NO_SALES, "message": "\n".join(notes)})
 		finish_log(log, target)
 		return log
 
@@ -714,7 +712,7 @@ def process_day(ctx, day, group, void_total=0.0):
 			),
 		)
 
-	messages = []
+	messages = notes
 	# Reconcile against the item rows, not the group header - the header's own tax
 	# disagrees with its items by ~0.02, which would false-alarm on every run.
 	if flt(built.expected, 2) != flt(doc.total, 2):
@@ -740,6 +738,57 @@ def process_day(ctx, day, group, void_total=0.0):
 	log.update({"branch_sales": doc.name, "erpnext_net": doc.total, "message": "\n".join(messages) or None})
 	finish_log(log, target)
 	return log
+
+
+def apply_adsr(log, adsr, lines, net, tolerance):
+	"""Write the day's daily-sales figures and reconciliation onto the log; return hold reasons.
+
+	The control is the bills' taxable total (lithos_adsr.RECON_BASIS). Item net includes
+	Ignored lines, as lithos_net always has: they are still real sales in LithosPOS.
+	"""
+	daily = (adsr or {}).get("daily") or {}
+	totals = (adsr or {}).get("totals")
+	log.update(
+		{
+			"adsr_gross_sales": flt(daily.get("grossSales")),
+			"adsr_tax": flt(daily.get("taxAmount")),
+			"adsr_discount": flt(daily.get("discountAmount")),
+			"adsr_refund": flt(daily.get("refundAmount")),
+			"adsr_net_sales": flt(daily.get("netSales")),
+			"adsr_transactions": cint(daily.get("transactionCount")),
+			"adsr_bills": cint((totals or {}).get("bills")),
+			"adsr_expected_net": 0,
+			"adsr_variance": 0,
+			"daily_sales_payload": (
+				json.dumps({"daily_sales": daily or None, "bill_totals": totals}, indent=1, default=str)
+				if adsr
+				else None
+			),
+		}
+	)
+	if not adsr:
+		return []
+
+	reasons = []
+	traded = not is_zero_day(daily)
+	if lines and not traded:
+		reasons.append(_("Items report has lines but daily-sales shows no trading."))
+	if traded and not lines:
+		reasons.append(
+			_("Daily-sales shows {0} bill(s), {1} net, but the items report returned no lines.").format(
+				cint(daily.get("transactionCount")), flt(daily.get("netSales"), 2)
+			)
+		)
+	if totals is not None:
+		expected, variance, ok = reconcile(net, totals, tolerance)
+		log.update({"adsr_expected_net": expected, "adsr_variance": variance})
+		if lines and not ok:
+			reasons.append(
+				_(
+					"Item lines net {0} vs bills net {1} (basis {2}), variance {3}. Re-pull the day once LithosPOS is corrected, or review."
+				).format(flt(net, 2), expected, RECON_BASIS, variance)
+			)
+	return reasons
 
 
 def check_posted(log, existing):
@@ -775,9 +824,23 @@ def error_text(exc):
 	return (strip_html(str(exc)) or exc.__class__.__name__)[:1000]
 
 
-def mark_failed(ctx, day, message, error_log):
-	"""Record a failed day. Call after the rollback: it writes in the current transaction."""
+def failure_message(exc):
+	"""The day's failure text: the error, plus what to do when the API names a fix."""
+	text = error_text(exc)
+	fix = getattr(exc, "fix", None)
+	return f"{text} {fix}"[:1000] if fix else text
+
+
+def mark_failed(ctx, day, message, error_log, exhausted=False):
+	"""Record a failed day. Call after the rollback: it writes in the current transaction.
+
+	``exhausted`` marks an error no retry can fix: the day's retries are used up at once,
+	so the hourly retry leaves it alone until someone fixes the cause and syncs again.
+	"""
 	log = get_log(ctx.target, day)
+	retries = cint(log.retry_count) + 1
+	if exhausted:
+		retries = max(retries, cint(ctx.settings.max_retries))
 	log.update(
 		{
 			"status": FAILED,
@@ -785,13 +848,20 @@ def mark_failed(ctx, day, message, error_log):
 			"branch": ctx.target.branch,
 			"sync_run": ctx.run,
 			"last_attempt": now_datetime(),
-			"retry_count": cint(log.retry_count) + 1,
+			"retry_count": retries,
 			"message": message,
 			"error_log": error_log,
 		}
 	)
 	finish_log(log, ctx.target)
 	return log
+
+
+def note_fatal(ctx, exc, error_log):
+	"""Stop the store's job: no request for this store can work until someone acts."""
+	if isinstance(exc, LithosAPIError) and exc.store_fatal and not ctx.fatal:
+		ctx.fatal, ctx.fatal_log = exc, error_log
+		ctx.fetch_failed = True
 
 
 def run_day(ctx, day, work):
@@ -808,10 +878,20 @@ def run_day(ctx, day, work):
 			title=f"LithosPOS sync failed ({ctx.target.store_id} {getdate(day)})",
 			message=frappe.get_traceback(with_context=True),
 		)
-		log = mark_failed(ctx, day, error_text(e), error.name)
+		permanent = isinstance(e, LithosAPIError) and e.permanent
+		note_fatal(ctx, e, error.name)
+		log = mark_failed(ctx, day, failure_message(e), error.name, exhausted=permanent)
 		frappe.db.commit()
 	ctx.count(log)
 	return log
+
+
+def fail_unposted(ctx, from_date, to_date, exc, error_log, exhausted):
+	"""Fail every day of a range that has no Branch Sales yet. A posted day stays posted."""
+	for day in days_between(from_date, to_date):
+		if not existing_sales(ctx.target.store_id, day):
+			ctx.count(mark_failed(ctx, day, failure_message(exc), error_log, exhausted=exhausted))
+	frappe.db.commit()
 
 
 def days_between(from_date, to_date):
@@ -821,44 +901,89 @@ def days_between(from_date, to_date):
 		day = add_days(day, 1)
 
 
+def is_request_bug(exc):
+	"""A request this code should never make. Fail the job loudly rather than mark days."""
+	return exc.code == "partner.window_too_large" or (exc.status == 400 and not exc.code)
+
+
+def fetch_daily(ctx, window_start, window_end):
+	"""(first day, {date: daily-sales row}) for one window, or None when it failed (days marked).
+
+	The first day is later than ``window_start`` when the merchant's grant starts inside it.
+	"""
+	target = ctx.target
+	try:
+		return window_start, ctx.client.daily_sales(target.store_id, window_start, window_end)
+	except LithosAPIError as e:
+		if is_request_bug(e):
+			raise
+		frappe.db.rollback()
+		ctx.fetch_failed = True
+		error = frappe.log_error(
+			title=f"LithosPOS pull failed ({target.store_id} {window_start} to {window_end})",
+			message=frappe.get_traceback(with_context=True),
+		)
+		granted = getdate(e.params.get("grantedFrom")) if e.params.get("grantedFrom") else None
+		if e.code == "partner.data_date_not_granted" and granted and window_start < granted <= window_end:
+			# The merchant granted data from a later date: those earlier days can never be read.
+			before = LithosAPIError(
+				e.status,
+				e.code,
+				_(
+					"LithosPOS only grants data from {0}. Set Sync From Date on the store to {0} or later."
+				).format(granted),
+			)
+			fail_unposted(ctx, window_start, add_days(granted, -1), before, error.name, exhausted=True)
+			return fetch_daily(ctx, granted, window_end)
+
+		note_fatal(ctx, e, error.name)
+		fail_unposted(ctx, window_start, window_end, e, error.name, exhausted=e.permanent)
+		return None
+
+
+def process_store_day(ctx, day, daily_row):
+	"""Fetch one store-day's item lines and bill totals, then post or hold it.
+
+	A day daily-sales shows no trading for needs no further calls. A day already posted is
+	fetched all the same, so check_posted can flag a change made in LithosPOS since.
+	"""
+	store = ctx.target.store_id
+	if is_zero_day(daily_row):
+		group, totals = None, None
+	else:
+		group = to_group(day, ctx.client.items(store, day))
+		totals = bill_totals(ctx.client.bills(store, day))
+	return process_day(ctx, day, group, frappe._dict(daily=daily_row, totals=totals))
+
+
 def pull_store(ctx, from_date, to_date):
-	"""Pull a store's range from LithosPOS in 31-day windows and process every day."""
+	"""Pull a store's range from LithosPOS in 31-day windows and process every day.
+
+	Per window: one daily-sales request, then items and bills for each day that traded,
+	each day in its own transaction so one bad day leaves the others alone.
+	"""
 	target = ctx.target
 	# Before go-live the store belonged to someone else's books, or did not trade.
 	if target.sync_from_date:
-		from_date = max(from_date, getdate(target.sync_from_date))
+		from_date = max(getdate(from_date), getdate(target.sync_from_date))
 
-	window_start = from_date
-	while window_start <= to_date:
-		window_end = min(add_days(window_start, MAX_RANGE_DAYS - 1), to_date)
-		try:
-			sales, voids = split_groups(
-				fetch_item_summary(ctx.settings, target.store_id, window_start, window_end),
-				target.store_id,
-			)
-		except Exception as e:
-			frappe.db.rollback()
-			ctx.fetch_failed = True
-			error = frappe.log_error(
-				title=f"LithosPOS pull failed ({target.store_id} {window_start} to {window_end})",
-				message=frappe.get_traceback(with_context=True),
-			)
-			# A posted day stays posted; only the days still missing are failures.
-			for day in days_between(window_start, window_end):
-				if not existing_sales(target.store_id, day):
-					ctx.count(mark_failed(ctx, day, error_text(e), error.name))
-			frappe.db.commit()
-		else:
-			for day in days_between(window_start, window_end):
-				run_day(
-					ctx,
-					day,
-					lambda day=day: process_day(ctx, day, sales.get(day), item_totals(voids.get(day))[1]),
-				)
-		window_start = add_days(window_end, 1)
+	for window_start, window_end in windows(from_date, to_date):
+		if ctx.fatal:
+			# Stopped by an earlier window or day: no more requests for this store.
+			fail_unposted(ctx, window_start, window_end, ctx.fatal, ctx.fatal_log, exhausted=True)
+			continue
+		fetched = fetch_daily(ctx, window_start, window_end)
+		if fetched is None:
+			continue
+		first_day, daily = fetched
+		for day in days_between(first_day, window_end):
+			if ctx.fatal:
+				fail_unposted(ctx, day, day, ctx.fatal, ctx.fatal_log, exhausted=True)
+				continue
+			run_day(ctx, day, lambda day=day: process_store_day(ctx, day, daily.get(day)))
 
 	# Days that could not reach the ledger before - short stock, a recipe added since,
-	# a Ledger From Date set in the past - are finished on every pull.
+	# a Ledger From Date set in the past - are finished on every pull. No API call.
 	from al_qubaisi_modifications.lithos_ledger import catch_up
 
 	catch_up(ctx)
@@ -877,14 +1002,19 @@ def repost_from_logs(ctx, from_date, to_date):
 	for row in frappe.get_all(
 		"Lithos Sync Log",
 		filters={"store": store, "status": HELD, "posting_date": dates},
-		fields=["posting_date", "payload", "void_total"],
+		fields=["posting_date", "payload", "daily_sales_payload"],
 		order_by="posting_date",
 	):
 		group = json.loads(row.payload) if row.payload else None
+		# A day held under the legacy feed has no daily-sales row: it re-posts unreconciled.
+		adsr = None
+		if row.daily_sales_payload:
+			saved = json.loads(row.daily_sales_payload)
+			adsr = frappe._dict(daily=saved.get("daily_sales"), totals=saved.get("bill_totals"))
 		run_day(
 			ctx,
 			row.posting_date,
-			lambda row=row, group=group: process_day(ctx, row.posting_date, group, row.void_total),
+			lambda row=row, group=group, adsr=adsr: process_day(ctx, row.posting_date, group, adsr),
 		)
 
 	if not ctx.settings.suspense_item:
@@ -969,6 +1099,9 @@ def run_store_job(run, store_id, from_date, to_date, mode=PULL):
 			catch_up(ctx)
 		else:
 			pull_store(ctx, getdate(from_date), getdate(to_date))
+			if ctx.fatal:
+				# Named on the run, so the alert e-mail says what broke and what to do.
+				note = f"{store_id}: {failure_message(ctx.fatal)}"
 	except Exception as e:
 		frappe.db.rollback()
 		frappe.log_error(
@@ -1088,7 +1221,8 @@ def send_alert(run):
 		message=(
 			f"<p>{escape_html(run.trigger)} run for {run.from_date} to {run.to_date}, "
 			f"{cint(run.store_count)} store(s). {counts}.</p>"
-			f"<table border='1' cellpadding='4' style='border-collapse: collapse'>"
+			+ (f"<p>{escape_html(run.message)}</p>".replace("\n", "<br>") if run.message else "")
+			+ f"<table border='1' cellpadding='4' style='border-collapse: collapse'>"
 			f"<tr><th>Store</th><th>Date</th><th>Status</th><th>Reason</th></tr>{rows}</table>"
 			f"<p><a href='{get_url('/app/lithos-sync-console')}'>{_('Open the Lithos Sync Console')}</a></p>"
 		),
@@ -1156,23 +1290,37 @@ def enqueue_sync_range(store_id, from_date, to_date):
 
 @frappe.whitelist()
 def test_connection(store_id=None):
-	"""Pull yesterday for one store and report what came back. Posts nothing."""
+	"""Check the key, the company, the store's grant and yesterday's figures. Posts nothing."""
 	frappe.only_for(LITHOS_ROLES)
+	settings = frappe.get_single("LithosPOS Settings")
 	targets = get_store_targets([store_id]) if store_id else get_store_targets()
 	if not targets:
 		frappe.throw(_("No Lithos Store to test with. Add one, or enable sync on one."))
 
 	target, day = targets[0], getdate(add_days(today(), -1))
-	sales, voids = split_groups(
-		fetch_item_summary(frappe.get_single("LithosPOS Settings"), target.store_id, day, day),
-		target.store_id,
-	)
-	lines, net, tax = item_totals(sales.get(day))
+	client = ADSRClient(settings, target.company_id or settings.company_id)
+	granted = {str(store.get("id")) for store in client.stores()}
+	daily = client.daily_sales(target.store_id, day, day).get(day) or {}
+	group = totals = None
+	if not is_zero_day(daily):
+		group = to_group(day, client.items(target.store_id, day))
+		totals = bill_totals(client.bills(target.store_id, day))
+	lines, net, tax = item_totals(group)
+	expected, variance, ok = reconcile(net, totals, 0) if totals else (0.0, 0.0, True)
 	return {
+		"environment": settings.key_environment,
+		"company_id": target.company_id or settings.company_id,
 		"store": target.store_id,
+		"store_granted": target.store_id in granted,
 		"date": str(day),
 		"lines": lines,
 		"net": flt(net, 2),
 		"tax": flt(tax, 2),
-		"void": flt(item_totals(voids.get(day))[1], 2),
+		"bills": cint((totals or {}).get("bills")),
+		"bills_net": expected,
+		"variance": variance if totals else None,
+		"gross_sales": flt(daily.get("grossSales"), 2),
+		"net_sales": flt(daily.get("netSales"), 2),
+		"refunds": flt(daily.get("refundAmount"), 2),
+		"transactions": cint(daily.get("transactionCount")),
 	}

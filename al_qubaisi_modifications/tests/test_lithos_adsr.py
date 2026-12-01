@@ -365,3 +365,241 @@ class TestSettingsValidation(FrappeTestCase):
 			self.attempt(base_url="http://api.lithospos.com/v1")
 		with self.assertRaises(frappe.ValidationError):
 			self.attempt(requests_per_minute=301)
+
+
+# -- Phase 3: the sync pipeline (lithos.py) on a throwaway store ---------------
+
+TEST_STORE = "T-ADSR-TEST"
+DAY = getdate("2099-01-05")  # far from any real trading day
+
+
+class FakeClient:
+	"""Stands in for ADSRClient: canned rows per day, optional errors, and a call log."""
+
+	def __init__(self, daily=None, items=None, bills=None, daily_errors=None, items_errors=None):
+		self.daily = {getdate(k): v for k, v in (daily or {}).items()}
+		self.items_by_day = {getdate(k): v for k, v in (items or {}).items()}
+		self.bills_by_day = {getdate(k): v for k, v in (bills or {}).items()}
+		self.daily_errors = list(daily_errors or [])
+		self.items_errors = {getdate(k): v for k, v in (items_errors or {}).items()}
+		self.calls = []
+
+	def daily_sales(self, store_id, from_date, to_date):
+		self.calls.append(("daily_sales", getdate(from_date), getdate(to_date)))
+		if self.daily_errors:
+			raise self.daily_errors.pop(0)
+		return {d: r for d, r in self.daily.items() if getdate(from_date) <= d <= getdate(to_date)}
+
+	def items(self, store_id, day):
+		self.calls.append(("items", getdate(day)))
+		if getdate(day) in self.items_errors:
+			raise self.items_errors[getdate(day)]
+		return self.items_by_day.get(getdate(day), [])
+
+	def bills(self, store_id, day):
+		self.calls.append(("bills", getdate(day)))
+		return self.bills_by_day.get(getdate(day), [])
+
+
+def trading_row(day, bills=5, net=91.47):
+	return {
+		"date": str(day),
+		"grossSales": 93.47,
+		"taxAmount": 4.02,
+		"discountAmount": 2,
+		"refundAmount": 0,
+		"netSales": net,
+		"transactionCount": bills,
+	}
+
+
+@patch("al_qubaisi_modifications.lithos_ledger.catch_up", lambda ctx: None)
+@patch.object(frappe.db, "commit", lambda *a, **k: None)  # keep each test's writes inside its rollback
+class TestSyncPipeline(FrappeTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		company = frappe.get_all("Company", pluck="name", limit=1)
+		if not company:
+			raise cls.skipTest(cls, "needs a Company")
+		cleanup_test_store()
+		frappe.get_doc(
+			{"doctype": "Lithos Store", "store_id": TEST_STORE, "company": company[0], "sync_enabled": 0}
+		).insert(ignore_permissions=True)
+		frappe.db.commit()  # survives the per-day rollbacks inside run_day
+
+	@classmethod
+	def tearDownClass(cls):
+		frappe.db.rollback()
+		cleanup_test_store()
+		frappe.db.commit()
+		super().tearDownClass()
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def ctx(self, client):
+		from al_qubaisi_modifications.lithos import RunContext, get_store_targets
+
+		ctx = RunContext(None, frappe.get_single("LithosPOS Settings"), get_store_targets([TEST_STORE])[0])
+		ctx._client = client
+		return ctx
+
+	def pull(self, client, from_date=DAY, to_date=DAY):
+		from al_qubaisi_modifications.lithos import pull_store
+
+		ctx = self.ctx(client)
+		pull_store(ctx, getdate(from_date), getdate(to_date))
+		return ctx
+
+	def log(self, day=DAY):
+		from al_qubaisi_modifications.lithos import log_name
+
+		return frappe.get_doc("Lithos Sync Log", log_name(TEST_STORE, day))
+
+	def test_zero_day_no_items_call(self):
+		client = FakeClient(daily={})
+		self.pull(client)
+		self.assertEqual([c[0] for c in client.calls], ["daily_sales"])
+		self.assertEqual(self.log().status, "No sales")
+
+	def test_trading_but_no_items_holds(self):
+		self.pull(FakeClient(daily={DAY: trading_row(DAY)}, items={DAY: []}, bills={DAY: []}))
+		log = self.log()
+		self.assertEqual(log.status, "Held")
+		self.assertIn("returned no lines", log.hold_reason)
+		self.assertEqual(log.adsr_transactions, 5)
+
+	def test_hold_on_variance(self):
+		rows = fixture("items_20261130.json")["data"]  # item net 80.45
+		self.pull(
+			FakeClient(
+				daily={DAY: trading_row(DAY)}, items={DAY: rows}, bills={DAY: [{"taxableAmount": "80.39"}]}
+			)
+		)
+		log = self.log()
+		self.assertEqual(log.status, "Held")
+		self.assertIn("variance 0.06", log.hold_reason)
+		self.assertTrue(log.hold_reason.startswith("Item lines net"))  # listed before unmapped items
+		self.assertEqual((log.adsr_expected_net, log.adsr_variance, log.adsr_bills), (80.39, 0.06, 1))
+		self.assertEqual(log.adsr_gross_sales, 93.47)
+		self.assertEqual(json.loads(log.payload)["Source"], "adsr-v1")
+		saved = json.loads(log.daily_sales_payload)
+		self.assertEqual(saved["bill_totals"]["taxable"], 80.39)
+		self.assertNotIn("customer", log.daily_sales_payload)
+
+	def test_within_tolerance_not_held_for_variance(self):
+		rows = fixture("items_20261130.json")["data"]
+		self.pull(
+			FakeClient(
+				daily={DAY: trading_row(DAY)}, items={DAY: rows}, bills={DAY: [{"taxableAmount": "80.40"}]}
+			)
+		)
+		log = self.log()
+		self.assertEqual(log.adsr_variance, 0.05)
+		self.assertNotIn("Item lines net", log.hold_reason or "")
+
+	def test_matching_bills_reconcile_exactly(self):
+		self.pull(
+			FakeClient(
+				daily={DAY: trading_row(DAY)},
+				items={DAY: fixture("items_20261130.json")["data"]},
+				bills={DAY: fixture("sales_20261130.json")["data"]},
+			)
+		)
+		log = self.log()
+		self.assertEqual((log.adsr_expected_net, log.adsr_variance), (80.45, 0.0))
+		self.assertNotIn("Item lines net", log.hold_reason or "")
+
+	def test_permanent_error_stops_the_store(self):
+		error = LithosAPIError(403, "partner.company_not_granted", "Merchant has not approved this app.")
+		client = FakeClient(daily_errors=[error])
+		ctx = self.pull(client, DAY, add_days(DAY, 40))  # two windows
+		self.assertEqual(len(client.calls), 1)  # the second window is never requested
+		self.assertIs(ctx.fatal, error)
+		max_retries = frappe.db.get_single_value("LithosPOS Settings", "max_retries")
+		for day in (DAY, add_days(DAY, 35)):
+			log = self.log(day)
+			self.assertEqual(log.status, "Failed")
+			self.assertEqual(log.retry_count, max_retries)
+			self.assertIn("partner.company_not_granted", log.message)
+			self.assertIn("approved", log.message)
+
+	def test_items_failure_fails_only_that_day(self):
+		second = add_days(DAY, 1)
+		down = LithosAPIError(503, "partner.api_key_unavailable", "try later")
+		down.permanent = False
+		client = FakeClient(
+			daily={DAY: trading_row(DAY), second: {}},
+			items={DAY: []},
+			items_errors={DAY: down},
+		)
+		ctx = self.pull(client, DAY, second)
+		self.assertIsNone(ctx.fatal)
+		first = self.log()
+		self.assertEqual((first.status, first.retry_count), ("Failed", 1))
+		self.assertEqual(self.log(second).status, "No sales")
+
+	def test_data_date_not_granted(self):
+		granted = add_days(DAY, 2)
+		error = LithosAPIError(
+			403, "partner.data_date_not_granted", "Too early", {"grantedFrom": str(granted)}
+		)
+		client = FakeClient(daily_errors=[error])
+		self.pull(client, DAY, add_days(DAY, 3))
+		self.assertEqual(client.calls[1], ("daily_sales", granted, add_days(DAY, 3)))
+		early = self.log()
+		self.assertEqual(early.status, "Failed")
+		self.assertIn("Sync From Date", early.message)
+		self.assertEqual(self.log(granted).status, "No sales")
+
+	def test_repost_legacy_payload(self):
+		from al_qubaisi_modifications.lithos import repost_from_logs
+
+		legacy = {
+			"Date": str(DAY),
+			"Type": "Sale",
+			"Items": [{"Item": "LEGACY TEST ITEM XYZ", "Barcode": "", "Qty": 1, "Net": 10, "Tax": 0.5}],
+		}
+		frappe.get_doc(
+			{
+				"doctype": "Lithos Sync Log",
+				"store": TEST_STORE,
+				"posting_date": DAY,
+				"status": "Held",
+				"payload": json.dumps(legacy),
+			}
+		).insert(ignore_permissions=True)
+		repost_from_logs(self.ctx(FakeClient()), DAY, DAY)
+		log = self.log()
+		self.assertEqual(log.status, "Held")  # the item is still unmapped
+		self.assertIn("legacy day", log.message)
+		self.assertNotIn("Item lines net", log.hold_reason)
+		self.assertFalse(log.daily_sales_payload)
+
+	def test_repost_adsr_payload_reconciles_again(self):
+		from al_qubaisi_modifications.lithos import repost_from_logs
+
+		group = to_group(DAY, fixture("items_20261130.json")["data"])
+		saved = {"daily_sales": trading_row(DAY), "bill_totals": {"bills": 1, "taxable": 80.0}}
+		frappe.get_doc(
+			{
+				"doctype": "Lithos Sync Log",
+				"store": TEST_STORE,
+				"posting_date": DAY,
+				"status": "Held",
+				"payload": json.dumps(group),
+				"daily_sales_payload": json.dumps(saved),
+			}
+		).insert(ignore_permissions=True)
+		client = FakeClient()
+		repost_from_logs(self.ctx(client), DAY, DAY)
+		self.assertEqual(client.calls, [])  # re-post never calls LithosPOS
+		self.assertIn("variance 0.45", self.log().hold_reason)
+
+
+def cleanup_test_store():
+	frappe.db.delete("Lithos Sync Log", {"store": TEST_STORE})
+	frappe.db.delete("Error Log", {"method": ("like", f"%{TEST_STORE}%")})
+	if frappe.db.exists("Lithos Store", TEST_STORE):
+		frappe.delete_doc("Lithos Store", TEST_STORE, force=True, ignore_permissions=True)
