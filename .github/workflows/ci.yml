@@ -81,6 +81,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y mariadb-client
+          # The current client requires TLS by default; the throwaway 10.6 service container on
+          # localhost offers none. Frappe calls the same client, so set it for every caller.
+          printf '[client]\nskip-ssl\n' > ~/.my.cnf
 
       - name: Setup
         run: |
