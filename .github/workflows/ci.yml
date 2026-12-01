@@ -96,10 +96,14 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench get-app erpnext --branch version-15
+          # ERPNext links to Payment Gateway (payments app); test-record building follows those
+          # links, so install payments as ERPNext's own CI does.
+          bench get-app payments --branch version-15
           bench get-app al_qubaisi_modifications $GITHUB_WORKSPACE
           bench setup requirements --dev
           bench new-site --db-root-password root --admin-password admin test_site
           bench --site test_site install-app erpnext
+          bench --site test_site install-app payments
           # ERPNext's own test setup: completes the setup wizard with a test company, so the
           # masters test records need (item groups, warehouse types...) exist. Frappe only runs
           # before_tests hooks of the app under test, so call ERPNext's here.
