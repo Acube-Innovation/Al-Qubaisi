@@ -47,7 +47,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.12'  # Frappe 15.129+ requires Python >= 3.11; matches the local bench
 
       - name: Setup Node
         uses: actions/setup-node@v4
