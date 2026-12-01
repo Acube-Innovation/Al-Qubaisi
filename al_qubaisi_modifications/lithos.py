@@ -1290,7 +1290,7 @@ def enqueue_sync_range(store_id, from_date, to_date):
 
 
 @frappe.whitelist()
-def test_connection(store_id=None):
+def test_connection(store_id: str | None = None):
 	"""Check the key, the company, the store's grant and yesterday's figures. Posts nothing."""
 	frappe.only_for(LITHOS_ROLES)
 	settings = frappe.get_single("LithosPOS Settings")
