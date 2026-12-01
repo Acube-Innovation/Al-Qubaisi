@@ -33,7 +33,9 @@ frappe.ui.form.on("LithosPOS Settings", {
 
 function show_test_result(t) {
 	const esc = frappe.utils.escape_html;
-	const aed = (value) => format_currency(value, "AED");
+	// <bdi> isolates each amount: the AED symbol is right-to-left text, and without it the
+	// browser reorders the numbers around it ("refunds 5 · 0.00 bill(s)").
+	const aed = (value) => `<bdi>${format_currency(value, "AED")}</bdi>`;
 	const traded = t.transactions > 0 || t.lines > 0;
 	const off = t.variance !== null && Math.abs(t.variance) > t.tolerance;
 
