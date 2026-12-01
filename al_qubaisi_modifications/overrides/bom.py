@@ -1,5 +1,4 @@
 import frappe
-
 from erpnext.manufacturing.doctype.bom.bom import BOM
 
 
@@ -18,7 +17,7 @@ class CustomBOM(BOM):
 		index = self.get_index_for_bom(existing_boms)
 
 		prefix = self.doctype
-		suffix = "%.3i" % index  # convert index to string (1 -> "001")
+		suffix = "%.3i" % index  # noqa: UP031 - as ERPNext BOM.autoname (1 -> "001")
 		bom_name = f"{prefix}-{name_source}-{suffix}"
 
 		if len(bom_name) <= 140:
@@ -38,7 +37,7 @@ class CustomBOM(BOM):
 			)
 
 			index = self.get_index_for_bom(existing_boms)
-			suffix = "%.3i" % index
+			suffix = "%.3i" % index  # noqa: UP031 - as ERPNext BOM.autoname
 			name = f"{prefix}-{name_source}-{suffix}"
 
 		self.name = name

@@ -1,9 +1,8 @@
 import frappe
+from erpnext.stock.doctype.material_request.material_request import MaterialRequest
 from frappe import _
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import flt
-
-from erpnext.stock.doctype.material_request.material_request import MaterialRequest
 
 # The custom "Sales Order" purpose lets a Material Request collect items that are
 # meant to be sold to a customer and then turned into a Sales Order.

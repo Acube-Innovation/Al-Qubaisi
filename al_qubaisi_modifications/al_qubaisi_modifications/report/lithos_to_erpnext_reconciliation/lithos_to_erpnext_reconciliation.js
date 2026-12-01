@@ -45,6 +45,8 @@ frappe.query_reports["Lithos to ERPNext Reconciliation"] = {
 		const flagged = ["sync_variance", "ledger_variance"].includes(column.fieldname)
 			? data && Math.abs(flt(data[column.fieldname])) >= 0.005
 			: column.fieldname === "issues" && data && data.issues;
-		return flagged ? `<span style="color: var(--red-600); font-weight: bold;">${value}</span>` : value;
+		return flagged
+			? `<span style="color: var(--red-600); font-weight: bold;">${value}</span>`
+			: value;
 	},
 };

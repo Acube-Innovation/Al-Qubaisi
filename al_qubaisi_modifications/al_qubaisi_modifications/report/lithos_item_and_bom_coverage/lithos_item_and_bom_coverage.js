@@ -37,7 +37,15 @@ frappe.query_reports["Lithos Item and BOM Coverage"] = {
 			fieldname: "coverage",
 			label: __("Coverage"),
 			fieldtype: "Select",
-			options: ["", "BOM", "Issued as stock", "No BOM", "Suspense item", "Unmapped", "Ignored"],
+			options: [
+				"",
+				"BOM",
+				"Issued as stock",
+				"No BOM",
+				"Suspense item",
+				"Unmapped",
+				"Ignored",
+			],
 		},
 	],
 
@@ -52,7 +60,9 @@ frappe.query_reports["Lithos Item and BOM Coverage"] = {
 				Unmapped: "red",
 				Ignored: "gray",
 			}[data.coverage];
-			return colour ? `<span class="indicator-pill ${colour}">${__(data.coverage)}</span>` : value;
+			return colour
+				? `<span class="indicator-pill ${colour}">${__(data.coverage)}</span>`
+				: value;
 		}
 		return value;
 	},

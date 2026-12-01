@@ -19,7 +19,9 @@ frappe.query_reports["Company Document Expiry"] = {
 			fieldname: "expiring_within_days",
 			label: __("Expiring Within (Days)"),
 			fieldtype: "Int",
-			description: __("Only show companies with at least one document expiring within this many days (includes already expired)"),
+			description: __(
+				"Only show companies with at least one document expiring within this many days (includes already expired)"
+			),
 		},
 	],
 
