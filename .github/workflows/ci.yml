@@ -37,7 +37,7 @@ jobs:
 
     steps:
       - name: Clone
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Find tests
         run: |
@@ -45,12 +45,12 @@ jobs:
           grep -rn "def test" > /dev/null
 
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.12'  # Frappe 15.129+ requires Python >= 3.11; matches the local bench
 
       - name: Setup Node
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
           node-version: 18
           check-latest: true
@@ -76,22 +76,41 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-yarn-
 
+      # mariadb-client-10.6 is no longer packaged on ubuntu-latest; the generic client works with the 10.6 server.
       - name: Install MariaDB Client
-        run: sudo apt-get install mariadb-client-10.6
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-client
+          # The current client requires TLS by default; the throwaway 10.6 service container on
+          # localhost offers none. Frappe calls the same client, so set it for every caller.
+          printf '[client]\nskip-ssl\n' > ~/.my.cnf
 
       - name: Setup
         run: |
           pip install frappe-bench
-          bench init --skip-redis-config-generation --skip-assets --python "$(which python)" ~/frappe-bench
+          bench init --frappe-branch version-15 --skip-redis-config-generation --skip-assets --python "$(which python)" ~/frappe-bench
           mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
           mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
 
       - name: Install
         working-directory: /home/runner/frappe-bench
         run: |
+          bench get-app erpnext --branch version-15
+          # ERPNext links to Payment Gateway (payments app); test-record building follows those
+          # links, so install payments as ERPNext's own CI does.
+          bench get-app payments --branch version-15
           bench get-app al_qubaisi_modifications $GITHUB_WORKSPACE
           bench setup requirements --dev
           bench new-site --db-root-password root --admin-password admin test_site
+          bench --site test_site install-app erpnext
+          bench --site test_site install-app payments
+          # ERPNext's own test setup: completes the setup wizard with a test company, so the
+          # masters test records need (item groups, warehouse types...) exist. Frappe only runs
+          # before_tests hooks of the app under test, so call ERPNext's here.
+          bench --site test_site execute erpnext.setup.utils.before_tests
+          # LithosPOS Settings defaults its POS Item Group to "Finished Goods", which the wizard
+          # does not create; install-app fails on that link without it.
+          bench --site test_site execute frappe.client.insert --kwargs '{"doc": {"doctype": "Item Group", "item_group_name": "Finished Goods", "parent_item_group": "All Item Groups"}}'
           bench --site test_site install-app al_qubaisi_modifications
           bench build
         env:

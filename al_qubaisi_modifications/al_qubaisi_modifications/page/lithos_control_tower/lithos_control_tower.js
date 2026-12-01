@@ -99,7 +99,9 @@ class LithosControlTower {
 	make_menu() {
 		this.page.set_secondary_action(__("Refresh"), () => this.refresh(), "refresh");
 		if (this.lithos_user) {
-			this.page.add_menu_item(__("Lithos Sync Console"), () => frappe.set_route("lithos-sync-console"));
+			this.page.add_menu_item(__("Lithos Sync Console"), () =>
+				frappe.set_route("lithos-sync-console")
+			);
 			this.page.add_menu_item(__("Lithos Item Workbench"), () =>
 				frappe.set_route("lithos-item-workbench")
 			);
@@ -158,7 +160,9 @@ class LithosControlTower {
 			${this.section_html(__("Sync"), __("Yesterday and the range"), this.sync_cards(d.sync))}
 			${this.section_html(
 				__("Sales"),
-				`${frappe.datetime.str_to_user(d.from_date)} – ${frappe.datetime.str_to_user(d.to_date)}`,
+				`${frappe.datetime.str_to_user(d.from_date)} – ${frappe.datetime.str_to_user(
+					d.to_date
+				)}`,
 				this.amount_cards(d.amounts)
 			)}
 			${this.section_html(__("Stock"), __("Outlet warehouses"), this.material_cards(d.material))}
@@ -276,7 +280,11 @@ class LithosControlTower {
 	amount_cards(a) {
 		const money = (value) => format_currency(value, "AED", 0);
 		return [
-			{ label: __("Net Sales"), value: money(a.net), sub: __("{0} store-days posted", [a.days]) },
+			{
+				label: __("Net Sales"),
+				value: money(a.net),
+				sub: __("{0} store-days posted", [a.days]),
+			},
 			{ label: __("VAT"), value: money(a.vat) },
 			{ label: __("Gross Sales"), value: money(a.gross), sub: __("Net plus VAT") },
 			{
@@ -291,7 +299,8 @@ class LithosControlTower {
 					? __("{0} day(s) differ from Lithos", [a.variance_days])
 					: __("Every day reconciles"),
 				tone: a.variance_days ? "red" : "",
-				open: () => this.open_report(LITHOS_TOWER_REPORTS.reconciliation, { only_variances: 1 }),
+				open: () =>
+					this.open_report(LITHOS_TOWER_REPORTS.reconciliation, { only_variances: 1 }),
 			},
 		];
 	}
@@ -329,14 +338,16 @@ class LithosControlTower {
 				value: m.at_zero,
 				sub: __("Used in the range, none left"),
 				tone: m.at_zero ? "red" : "",
-				open: () => this.open_report(LITHOS_TOWER_REPORTS.movement, { hide_no_movement: 0 }),
+				open: () =>
+					this.open_report(LITHOS_TOWER_REPORTS.movement, { hide_no_movement: 0 }),
 			},
 			{
 				label: __("Consumption Pending"),
 				value: m.consumption_pending,
 				sub: __("Days waiting for stock"),
 				tone: m.consumption_pending ? "orange" : "",
-				open: () => this.open_report(LITHOS_TOWER_REPORTS.gap, { reason: "Consumption pending" }),
+				open: () =>
+					this.open_report(LITHOS_TOWER_REPORTS.gap, { reason: "Consumption pending" }),
 			},
 		];
 	}
@@ -380,7 +391,9 @@ class LithosControlTower {
 		if (rest.length) {
 			series.push({
 				name: __("Other companies ({0})", [rest.length]),
-				values: rest[0].values.map((_v, i) => rest.reduce((sum, row) => sum + row.values[i], 0)),
+				values: rest[0].values.map((_v, i) =>
+					rest.reduce((sum, row) => sum + row.values[i], 0)
+				),
 				total: rest.reduce((sum, row) => sum + row.total, 0),
 				colour: LITHOS_TOWER_OTHER[this.mode()],
 			});
@@ -393,7 +406,9 @@ class LithosControlTower {
 		const series = this.net_series(charts.by_company);
 		if (!series.length) {
 			$chart.html(
-				`<div class="lithos-tower-empty text-muted">${__("No sales posted in the range.")}</div>`
+				`<div class="lithos-tower-empty text-muted">${__(
+					"No sales posted in the range."
+				)}</div>`
 			);
 			return;
 		}
@@ -441,7 +456,9 @@ class LithosControlTower {
 
 	top_stores_html(rows) {
 		if (!rows.length) {
-			return `<div class="lithos-tower-empty text-muted">${__("No sales posted in the range.")}</div>`;
+			return `<div class="lithos-tower-empty text-muted">${__(
+				"No sales posted in the range."
+			)}</div>`;
 		}
 		const esc = frappe.utils.escape_html;
 		const max = Math.max(...rows.map((row) => row.net)) || 1;
@@ -449,10 +466,11 @@ class LithosControlTower {
 		return `<div class="lithos-tower-bars">${rows
 			.map(
 				(row) => `<div class="lithos-tower-bar-row" title="${esc(
-					`${row.store} ${row.outlet_name || ""} · ${format_currency(row.net, "AED", 2)} · ${__(
-						"{0} days",
-						[row.days]
-					)}`
+					`${row.store} ${row.outlet_name || ""} · ${format_currency(
+						row.net,
+						"AED",
+						2
+					)} · ${__("{0} days", [row.days])}`
 				)}">
 					<div class="lithos-tower-bar-label">
 						<span>${esc(row.store)}</span>

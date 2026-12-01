@@ -18,8 +18,14 @@ frappe.pages["lithos-item-workbench"].on_page_show = function (wrapper) {
 const LITHOS_WORKBENCH_API = "al_qubaisi_modifications.lithos_workbench.";
 
 const LITHOS_VIEWS = [
-	{ name: "Unmapped", help: __("No ERPNext item yet. Under the Hold policy these hold their days.") },
-	{ name: "To review", help: __("Guessed by the sync: auto-created POS- items and name matches.") },
+	{
+		name: "Unmapped",
+		help: __("No ERPNext item yet. Under the Hold policy these hold their days."),
+	},
+	{
+		name: "To review",
+		help: __("Guessed by the sync: auto-created POS- items and name matches."),
+	},
 	{ name: "No BOM", help: __("Mapped to an item that has no default BOM yet (D9).") },
 	{ name: "Ignored", help: __("Left out of Branch Sales on purpose.") },
 	{ name: "All", help: __("Every Lithos name.") },
@@ -91,12 +97,14 @@ class LithosItemWorkbench {
 		this.page.set_primary_action(__("Re-post Held Days"), () => this.repost_held(), "refresh");
 		this.page.add_inner_button(__("Map Selected"), () => this.bulk_map());
 		this.page.add_inner_button(__("Ignore Selected"), () => this.bulk_ignore());
-		this.page.add_menu_item(__("Lithos Sync Console"), () => frappe.set_route("lithos-sync-console"));
+		this.page.add_menu_item(__("Lithos Sync Console"), () =>
+			frappe.set_route("lithos-sync-console")
+		);
 		this.page.add_menu_item(__("Lithos Item Map List"), () =>
-			frappe.set_route("List", "Lithos Item Map"),
+			frappe.set_route("List", "Lithos Item Map")
 		);
 		this.page.add_menu_item(__("LithosPOS Settings"), () =>
-			frappe.set_route("Form", "LithosPOS Settings"),
+			frappe.set_route("Form", "LithosPOS Settings")
 		);
 	}
 
@@ -106,7 +114,9 @@ class LithosItemWorkbench {
 			this.selected.clear();
 			this.refresh();
 		});
-		this.$body.on("click", ".lithos-fix", (e) => this.open_row($(e.currentTarget).attr("data-name")));
+		this.$body.on("click", ".lithos-fix", (e) =>
+			this.open_row($(e.currentTarget).attr("data-name"))
+		);
 		this.$body.on("change", ".lithos-select", (e) => {
 			const name = $(e.currentTarget).attr("data-name");
 			e.currentTarget.checked ? this.selected.add(name) : this.selected.delete(name);
@@ -115,7 +125,9 @@ class LithosItemWorkbench {
 			const checked = e.currentTarget.checked;
 			this.$body.find(".lithos-select").each((_i, box) => {
 				box.checked = checked;
-				checked ? this.selected.add(box.dataset.name) : this.selected.delete(box.dataset.name);
+				checked
+					? this.selected.add(box.dataset.name)
+					: this.selected.delete(box.dataset.name);
 			});
 		});
 	}
@@ -130,7 +142,10 @@ class LithosItemWorkbench {
 
 	refresh() {
 		return frappe
-			.call({ method: LITHOS_WORKBENCH_API + "get_queue", args: { view: this.view, ...this.values() } })
+			.call({
+				method: LITHOS_WORKBENCH_API + "get_queue",
+				args: { view: this.view, ...this.values() },
+			})
 			.then((r) => {
 				this.data = r.message;
 				const visible = new Set(this.data.rows.map((row) => row.name));
@@ -146,13 +161,13 @@ class LithosItemWorkbench {
 				view.name === this.view ? "btn-primary" : "btn-default"
 			}"
 				data-view="${view.name}" title="${view.help}">${__(view.name)}
-				<span class="lithos-count">${counts[view.name] || 0}</span></button>`,
+				<span class="lithos-count">${counts[view.name] || 0}</span></button>`
 		).join("");
 		const help = LITHOS_VIEWS.find((view) => view.name === this.view).help;
 		const held = held_days
 			? `<div class="lithos-held-note">${__(
 					"{0} held day(s) are waiting. Map their items, then use Re-post Held Days.",
-					[held_days],
+					[held_days]
 			  )}</div>`
 			: "";
 
@@ -175,7 +190,9 @@ class LithosItemWorkbench {
 		const body = rows
 			.map((row) => {
 				const item = row.item_code
-					? `<a href="/app/item/${encodeURIComponent(row.item_code)}">${esc(row.item_code)}</a>
+					? `<a href="/app/item/${encodeURIComponent(row.item_code)}">${esc(
+							row.item_code
+					  )}</a>
 						<div class="text-muted small">${esc(row.item_name || "")}${
 							row.item_disabled ? " · " + __("disabled") : ""
 					  }</div>`
@@ -183,30 +200,40 @@ class LithosItemWorkbench {
 				const bom = !row.item_code
 					? ""
 					: row.default_bom
-					? `<a href="/app/bom/${encodeURIComponent(row.default_bom)}">${esc(row.default_bom)}</a>`
+					? `<a href="/app/bom/${encodeURIComponent(row.default_bom)}">${esc(
+							row.default_bom
+					  )}</a>`
 					: `<span class="indicator-pill gray">${__("No BOM")}</span>`;
 				const sold = row.qty
 					? `${format_number(row.qty, null, 0)} · ${format_currency(row.net, "AED", 0)}
 						<div class="text-muted small">${__("{0} day(s)", [row.days])}</div>`
 					: `<span class="text-muted">–</span>`;
 				const held = row.held_days
-					? `<span class="indicator-pill yellow">${__("{0} day(s)", [row.held_days])}</span>
+					? `<span class="indicator-pill yellow">${__("{0} day(s)", [
+							row.held_days,
+					  ])}</span>
 						<div class="text-muted small">${format_currency(row.held_net, "AED", 0)}</div>`
 					: "";
 				return `<tr>
 					<td><input type="checkbox" class="lithos-select" data-name="${row.name}"
 						${this.selected.has(row.name) ? "checked" : ""}></td>
 					<td><div>${esc(row.lithos_item_name)}</div>
-						<div class="text-muted small">${row.barcode ? __("Barcode {0}", [esc(row.barcode)]) : ""}</div></td>
+						<div class="text-muted small">${
+							row.barcode ? __("Barcode {0}", [esc(row.barcode)]) : ""
+						}</div></td>
 					<td>${row.store ? esc(row.store) : `<span class="text-muted">${__("All stores")}</span>`}
 						<div class="text-muted small">${row.store ? "" : esc(row.stores.join(", "))}</div></td>
-					<td><span class="indicator-pill ${LITHOS_MAP_COLOURS[row.status] || "gray"}">${__(row.status)}</span></td>
+					<td><span class="indicator-pill ${LITHOS_MAP_COLOURS[row.status] || "gray"}">${__(
+					row.status
+				)}</span></td>
 					<td>${item}</td>
 					<td>${bom}</td>
 					<td class="text-right">${sold}</td>
 					<td>${held}</td>
 					<td>${row.last_sold ? frappe.datetime.str_to_user(row.last_sold) : ""}</td>
-					<td><button class="btn btn-xs btn-default lithos-fix" data-name="${row.name}">${__("Fix")}</button></td>
+					<td><button class="btn btn-xs btn-default lithos-fix" data-name="${row.name}">${__(
+					"Fix"
+				)}</button></td>
 				</tr>`;
 			})
 			.join("");
@@ -227,9 +254,11 @@ class LithosItemWorkbench {
 	}
 
 	open_row(name) {
-		frappe.call({ method: LITHOS_WORKBENCH_API + "get_suggestions", args: { name } }).then((r) => {
-			this.fix_dialog(this.row(name), r.message.suggestions);
-		});
+		frappe
+			.call({ method: LITHOS_WORKBENCH_API + "get_suggestions", args: { name } })
+			.then((r) => {
+				this.fix_dialog(this.row(name), r.message.suggestions);
+			});
 	}
 
 	fix_dialog(row, suggestions) {
@@ -281,7 +310,13 @@ class LithosItemWorkbench {
 				<span class="indicator-pill ${LITHOS_MAP_COLOURS[row.status] || "gray"}">${__(row.status)}</span>
 				${__("Applies to {0}.", [scope])}
 				${row.barcode ? __("Lithos barcode {0}.", [esc(row.barcode)]) : ""}
-				${row.item_code ? __("Now mapped to {0}.", [esc(row.item_code + " " + (row.item_name || ""))]) : ""}
+				${
+					row.item_code
+						? __("Now mapped to {0}.", [
+								esc(row.item_code + " " + (row.item_name || "")),
+						  ])
+						: ""
+				}
 				${row.held_days ? __("Holds {0} day(s).", [row.held_days]) : ""}
 			</div>`);
 
@@ -294,23 +329,27 @@ class LithosItemWorkbench {
 								<td><a href="/app/item/${encodeURIComponent(s.item_code)}" target="_blank">${esc(s.item_code)}</a>
 									<div class="text-muted small">${esc(s.item_name)}</div></td>
 								<td class="small">${esc(s.reason)}${s.is_pos_item ? " · " + __("auto-created") : ""}</td>
-								<td class="small">${s.default_bom ? __("Has BOM") : `<span class="text-muted">${__("No BOM")}</span>`}</td>
+								<td class="small">${
+									s.default_bom
+										? __("Has BOM")
+										: `<span class="text-muted">${__("No BOM")}</span>`
+								}</td>
 								<td class="text-right"><button class="btn btn-xs btn-default" data-item="${esc(s.item_code)}">${__(
-								"Map",
+								"Map"
 							)}</button></td>
-							</tr>`,
+							</tr>`
 						)
 						.join("")}</table>`
 				: `<p class="text-muted small">${__(
-						"No barcode or name match. Pick an item below, or create one.",
-				  )}</p>`,
+						"No barcode or name match. Pick an item below, or create one."
+				  )}</p>`
 		);
 		$suggestions.on("click", "button[data-item]", (e) => {
 			dialog.hide();
 			this.map(
 				[row.name],
 				$(e.currentTarget).attr("data-item"),
-				dialog.get_value("store_only") ? store : null,
+				dialog.get_value("store_only") ? store : null
 			);
 		});
 
@@ -323,7 +362,10 @@ class LithosItemWorkbench {
 				dialog.hide();
 				row.default_bom
 					? frappe.set_route("Form", "BOM", row.default_bom)
-					: frappe.new_doc("BOM", { item: row.item_code, company: this.data.bom_company });
+					: frappe.new_doc("BOM", {
+							item: row.item_code,
+							company: this.data.bom_company,
+					  });
 			});
 			dialog.add_custom_action(__("Merge Item"), () => {
 				dialog.hide();
@@ -335,8 +377,17 @@ class LithosItemWorkbench {
 
 	create_item(row, store) {
 		const doc = frappe.model.get_new_doc("Item");
-		Object.assign(doc, { item_name: row.lithos_item_name, is_stock_item: 0, is_sales_item: 1 });
-		frappe.ui.form.make_quick_entry("Item", (item) => this.map([row.name], item.name, store), null, doc);
+		Object.assign(doc, {
+			item_name: row.lithos_item_name,
+			is_stock_item: 0,
+			is_sales_item: 1,
+		});
+		frappe.ui.form.make_quick_entry(
+			"Item",
+			(item) => this.map([row.name], item.name, store),
+			null,
+			doc
+		);
 	}
 
 	merge(row) {
@@ -351,7 +402,7 @@ class LithosItemWorkbench {
 					get_query: () => ({ filters: { disabled: 0, name: ["!=", row.item_code] } }),
 					description: __(
 						"Every Lithos name mapped to {0} moves to this item. An auto-created POS- item is then disabled. Posted days keep {0} until they are re-posted.",
-						[row.item_code],
+						[row.item_code]
 					),
 				},
 			],
@@ -366,14 +417,19 @@ class LithosItemWorkbench {
 						const result = r.message;
 						frappe.show_alert({
 							message:
-								__("{0} Lithos name(s) moved to {1}.", [result.maps, values.target]) +
-								(result.disabled ? " " + __("{0} is disabled.", [row.item_code]) : ""),
+								__("{0} Lithos name(s) moved to {1}.", [
+									result.maps,
+									values.target,
+								]) +
+								(result.disabled
+									? " " + __("{0} is disabled.", [row.item_code])
+									: ""),
 							indicator: "green",
 						});
 						this.refresh();
 					}),
 			__("Merge Item"),
-			__("Merge"),
+			__("Merge")
 		);
 	}
 
@@ -430,38 +486,42 @@ class LithosItemWorkbench {
 			],
 			(values) => this.map(names, values.item_code, values.store_only ? store : null),
 			__("Map {0} Lithos name(s)", [names.length]),
-			__("Map"),
+			__("Map")
 		);
 	}
 
 	bulk_ignore() {
-		if (!this.selected.size) return frappe.msgprint(__("Tick the Lithos names to ignore first."));
+		if (!this.selected.size)
+			return frappe.msgprint(__("Tick the Lithos names to ignore first."));
 		const names = [...this.selected];
 		frappe.confirm(
-			__("Leave {0} Lithos name(s) out of Branch Sales? Their value will show as variance.", [
-				names.length,
-			]),
-			() => this.ignore(names),
+			__(
+				"Leave {0} Lithos name(s) out of Branch Sales? Their value will show as variance.",
+				[names.length]
+			),
+			() => this.ignore(names)
 		);
 	}
 
 	repost_held() {
 		const { company, store } = this.values();
-		frappe.confirm(__("Re-post every held day in this view, using the mappings as they are now?"), () =>
-			frappe
-				.call({
-					method: "al_qubaisi_modifications.lithos_console.repost_held",
-					args: { company, store },
-					freeze: true,
-				})
-				.then((r) =>
-					frappe.show_alert({
-						message: __("Queued {0}. Follow it in the Lithos Sync Console.", [
-							`<a href="/app/lithos-sync-run/${r.message}">${r.message}</a>`,
-						]),
-						indicator: "blue",
-					}),
-				),
+		frappe.confirm(
+			__("Re-post every held day in this view, using the mappings as they are now?"),
+			() =>
+				frappe
+					.call({
+						method: "al_qubaisi_modifications.lithos_console.repost_held",
+						args: { company, store },
+						freeze: true,
+					})
+					.then((r) =>
+						frappe.show_alert({
+							message: __("Queued {0}. Follow it in the Lithos Sync Console.", [
+								`<a href="/app/lithos-sync-run/${r.message}">${r.message}</a>`,
+							]),
+							indicator: "blue",
+						})
+					)
 		);
 	}
 }

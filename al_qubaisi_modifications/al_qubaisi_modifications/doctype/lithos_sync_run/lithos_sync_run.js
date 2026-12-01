@@ -7,7 +7,7 @@ frappe.ui.form.on("Lithos Sync Run", {
 			frappe.set_route("lithos-sync-console", {
 				from_date: frm.doc.from_date,
 				to_date: frm.doc.to_date,
-			}),
+			})
 		);
 	},
 });

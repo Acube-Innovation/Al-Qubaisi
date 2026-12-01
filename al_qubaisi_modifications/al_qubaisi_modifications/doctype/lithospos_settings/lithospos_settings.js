@@ -37,12 +37,12 @@ frappe.ui.form.on("LithosPOS Settings", {
 										format_currency(t.net, "AED"),
 										format_currency(t.tax, "AED"),
 										format_currency(t.void, "AED"),
-									],
+									]
 								),
 							});
 						}),
 				__("Test Connection"),
-				__("Pull Yesterday"),
+				__("Pull Yesterday")
 			);
 		});
 	},

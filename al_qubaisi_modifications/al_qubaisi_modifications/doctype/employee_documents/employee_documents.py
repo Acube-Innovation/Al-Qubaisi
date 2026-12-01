@@ -28,9 +28,7 @@ class EmployeeDocuments(Document):
 				)
 
 			if row.issue_date and row.expiry_date and getdate(row.expiry_date) <= getdate(row.issue_date):
-				frappe.throw(
-					_("Row #{0}: Expiry Date must be after Issue Date").format(row.idx)
-				)
+				frappe.throw(_("Row #{0}: Expiry Date must be after Issue Date").format(row.idx))
 
 			if settings.requires_attachment and not row.attachments:
 				frappe.msgprint(
@@ -73,12 +71,15 @@ def is_row_expired(row):
 def get_document_type_settings(document_type):
 	if not document_type:
 		return frappe._dict(has_expiry=0, reminder_days=30, requires_attachment=0)
-	settings = frappe.get_cached_value(
-		"Employee Document Type",
-		document_type,
-		["has_expiry", "reminder_days", "requires_attachment"],
-		as_dict=True,
-	) or frappe._dict()
+	settings = (
+		frappe.get_cached_value(
+			"Employee Document Type",
+			document_type,
+			["has_expiry", "reminder_days", "requires_attachment"],
+			as_dict=True,
+		)
+		or frappe._dict()
+	)
 	settings.reminder_days = settings.get("reminder_days") or 30
 	return settings
 
@@ -198,17 +199,20 @@ def build_digest_html(rows):
 			for r in items
 		)
 		return """<table border="1" cellpadding="5" cellspacing="0" style="border-collapse: collapse;">
-			<tr><th>{0}</th><th>{1}</th><th>{2}</th><th>{3}</th><th>{4}</th><th>{5}</th></tr>{6}
+			<tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr>{}
 		</table>""".format(
-			_("Employee"), _("Name"), _("Department"),
-			_("Document"), _("Reference No"), _("Expiry Date"), body,
+			_("Employee"),
+			_("Name"),
+			_("Department"),
+			_("Document"),
+			_("Reference No"),
+			_("Expiry Date"),
+			body,
 		)
 
 	sections = []
 	if expired:
-		sections.append("<h3>{0} ({1})</h3>{2}".format(_("Expired"), len(expired), table(expired)))
+		sections.append("<h3>{} ({})</h3>{}".format(_("Expired"), len(expired), table(expired)))
 	if expiring:
-		sections.append(
-			"<h3>{0} ({1})</h3>{2}".format(_("Expiring Soon"), len(expiring), table(expiring))
-		)
+		sections.append("<h3>{} ({})</h3>{}".format(_("Expiring Soon"), len(expiring), table(expiring)))
 	return "".join(sections)

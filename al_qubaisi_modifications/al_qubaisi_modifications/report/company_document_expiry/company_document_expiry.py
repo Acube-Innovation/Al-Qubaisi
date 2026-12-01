@@ -95,9 +95,7 @@ def get_data(filters, document_types):
 		)
 		if row.document_type in document_types and row.expiry_date:
 			fieldname = frappe.scrub(row.document_type)
-			expiries.setdefault(row.company, {}).setdefault(fieldname, []).append(
-				getdate(row.expiry_date)
-			)
+			expiries.setdefault(row.company, {}).setdefault(fieldname, []).append(getdate(row.expiry_date))
 
 	for company, per_type in expiries.items():
 		for fieldname, dates in per_type.items():

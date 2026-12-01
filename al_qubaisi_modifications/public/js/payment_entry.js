@@ -16,7 +16,10 @@ function is_post_dated(frm) {
 		return false;
 	}
 
-	return frappe.datetime.str_to_obj(frm.doc.reference_date) > frappe.datetime.str_to_obj(frm.doc.posting_date);
+	return (
+		frappe.datetime.str_to_obj(frm.doc.reference_date) >
+		frappe.datetime.str_to_obj(frm.doc.posting_date)
+	);
 }
 
 function add_bank_entry_button(frm) {
@@ -31,7 +34,11 @@ function add_bank_entry_button(frm) {
 	// Hide the button once the realisation entry exists, so a cheque cannot be
 	// banked twice. A cancelled entry frees it again.
 	frappe.db
-		.get_value("Journal Entry", { custom_pdc_payment_entry: frm.doc.name, docstatus: ["<", 2] }, "name")
+		.get_value(
+			"Journal Entry",
+			{ custom_pdc_payment_entry: frm.doc.name, docstatus: ["<", 2] },
+			"name"
+		)
 		.then((r) => {
 			const existing = r.message && r.message.name;
 			if (existing) {
