@@ -8,6 +8,7 @@
  "engine": "InnoDB",
  "field_order": [
   "store_id",
+  "lithos_company_id",
   "terminal_id",
   "outlet_name",
   "brand",
@@ -38,13 +39,19 @@
  ],
  "fields": [
   {
-   "description": "Store id in the LithosPOS URL path, e.g. 141.",
+   "description": "LithosPOS storeId, as listed by GET /v1/stores.",
    "fieldname": "store_id",
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Store ID",
    "reqd": 1,
    "unique": 1
+  },
+  {
+   "description": "Overrides the Company ID in LithosPOS Settings for this store. Digits only.",
+   "fieldname": "lithos_company_id",
+   "fieldtype": "Data",
+   "label": "LithosPOS Company ID"
   },
   {
    "fieldname": "terminal_id",

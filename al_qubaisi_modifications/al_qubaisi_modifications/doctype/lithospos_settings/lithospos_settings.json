@@ -10,8 +10,10 @@
   "sec_connection",
   "base_url",
   "api_key",
+  "key_environment",
   "col_break_conn",
-  "api_keyid",
+  "company_id",
+  "requests_per_minute",
   "sec_items",
   "pos_item_group",
   "sec_sync",
@@ -21,6 +23,7 @@
   "col_break_sync",
   "look_back_days",
   "max_retries",
+  "reconciliation_tolerance",
   "alert_recipients"
  ],
  "fields": [
@@ -37,8 +40,8 @@
    "label": "Connection"
   },
   {
-   "default": "https://node-uae1.lithospos.com/openApi/v1",
-   "description": "Base URL without a trailing slash. The store id and endpoint are appended.",
+   "default": "https://api.lithospos.com/v1",
+   "description": "ADSR API base URL. Paths such as reports/daily-sales are appended.",
    "fieldname": "base_url",
    "fieldtype": "Data",
    "label": "Base URL",
@@ -47,18 +50,35 @@
   {
    "fieldname": "api_key",
    "fieldtype": "Password",
-   "label": "API Key",
-   "reqd": 1
+   "label": "ADSR API Key",
+   "description": "lp_ak_pk_... (production) or lp_ak_sb_... (sandbox). Shown once in the LithosPOS developer console, under the app's API keys.",
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "description": "Set from the key prefix when the key is saved.",
+   "fieldname": "key_environment",
+   "fieldtype": "Data",
+   "label": "Key Environment",
+   "read_only": 1
   },
   {
    "fieldname": "col_break_conn",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "api_keyid",
-   "fieldtype": "Password",
-   "label": "API Key ID",
-   "reqd": 1
+   "description": "LithosPOS Company ID (numeric). Sent as companyId on every request. A store can override it.",
+   "fieldname": "company_id",
+   "fieldtype": "Data",
+   "label": "Company ID",
+   "mandatory_depends_on": "eval:doc.enabled"
+  },
+  {
+   "default": "240",
+   "description": "Request budget shared by all sync jobs. LithosPOS allows 300 a minute per app; 240 leaves headroom. 1 to 300.",
+   "fieldname": "requests_per_minute",
+   "fieldtype": "Int",
+   "label": "Requests per Minute",
+   "non_negative": 1
   },
   {
    "fieldname": "sec_items",
@@ -106,8 +126,8 @@
    "fieldtype": "Column Break"
   },
   {
-   "default": "3",
-   "description": "The nightly run (02:00) also re-pulls this many earlier days. It posts any day still missing and flags a posted day whose Lithos total has changed.",
+   "default": "7",
+   "description": "The nightly run (05:00) also re-pulls this many earlier days. It posts any day still missing and flags a posted day whose Lithos total has changed. LithosPOS recommends 7, so late corrections are picked up.",
    "fieldname": "look_back_days",
    "fieldtype": "Int",
    "label": "Look-back Days",
@@ -119,6 +139,14 @@
    "fieldname": "max_retries",
    "fieldtype": "Int",
    "label": "Retries for a Failed Day",
+   "non_negative": 1
+  },
+  {
+   "default": "0.05",
+   "description": "A day is held when its item net differs from the net of its bills (LithosPOS sales report) by more than this.",
+   "fieldname": "reconciliation_tolerance",
+   "fieldtype": "Currency",
+   "label": "Reconciliation Tolerance",
    "non_negative": 1
   },
   {
