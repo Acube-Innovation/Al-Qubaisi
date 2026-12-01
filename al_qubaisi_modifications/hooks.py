@@ -188,8 +188,9 @@ scheduler_events = {
 		"al_qubaisi_modifications.lithos.retry_failed",
 	],
 	"cron": {
-		# 02:00 Asia/Dubai - late enough for tills trading past midnight to have closed out.
-		"0 2 * * *": [
+		# 05:00 Asia/Dubai. LithosPOS advises pulling 04:00-06:00 store time, once tills trading
+		# past midnight have closed their day; a pull just after midnight reads a day still open.
+		"0 5 * * *": [
 			"al_qubaisi_modifications.lithos.sync_yesterday",
 		],
 	},

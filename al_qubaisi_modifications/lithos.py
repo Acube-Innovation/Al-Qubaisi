@@ -1232,16 +1232,17 @@ def send_alert(run):
 
 
 def sync_yesterday():
-	"""Scheduled entry point. Runs at 02:00 Asia/Dubai.
+	"""Scheduled entry point. Runs at 05:00 Asia/Dubai (hooks.py), with a 7-day look-back by default.
 
-	Pulls yesterday plus the look-back days in one call per store: a missed day is
-	posted late, and a day that changed in Lithos after posting is flagged.
+	Pulls yesterday plus the look-back days in one job per store: a missed day is
+	posted late, a day LithosPOS corrected before posting is picked up, and a day that
+	changed in Lithos after posting is flagged.
 	"""
 	settings = get_settings()
 	if not settings:
 		return
 	# frappe.utils.today() is site-timezone aware; datetime.date.today() is not, and
-	# at 02:00 Dubai the server's UTC date is still the previous day.
+	# before 04:00 Dubai the server's UTC date is still the previous day.
 	yesterday = add_days(today(), -1)
 	start_run(SCHEDULED, None, add_days(yesterday, -cint(settings.look_back_days)), yesterday)
 
@@ -1299,12 +1300,16 @@ def test_connection(store_id=None):
 
 	target, day = targets[0], getdate(add_days(today(), -1))
 	client = ADSRClient(settings, target.company_id or settings.company_id)
-	granted = {str(store.get("id")) for store in client.stores()}
-	daily = client.daily_sales(target.store_id, day, day).get(day) or {}
-	group = totals = None
-	if not is_zero_day(daily):
-		group = to_group(day, client.items(target.store_id, day))
-		totals = bill_totals(client.bills(target.store_id, day))
+	try:
+		granted = {str(store.get("id")) for store in client.stores()}
+		daily = client.daily_sales(target.store_id, day, day).get(day) or {}
+		group = totals = None
+		if not is_zero_day(daily):
+			group = to_group(day, client.items(target.store_id, day))
+			totals = bill_totals(client.bills(target.store_id, day))
+	except LithosAPIError as e:
+		# Say what LithosPOS refused and what to do, rather than a server traceback.
+		frappe.throw(escape_html(failure_message(e)), title=_("LithosPOS refused the request"))
 	lines, net, tax = item_totals(group)
 	expected, variance, ok = reconcile(net, totals, 0) if totals else (0.0, 0.0, True)
 	return {
@@ -1323,4 +1328,7 @@ def test_connection(store_id=None):
 		"net_sales": flt(daily.get("netSales"), 2),
 		"refunds": flt(daily.get("refundAmount"), 2),
 		"transactions": cint(daily.get("transactionCount")),
+		"tolerance": flt(
+			settings.reconciliation_tolerance if settings.reconciliation_tolerance is not None else 0.05
+		),
 	}

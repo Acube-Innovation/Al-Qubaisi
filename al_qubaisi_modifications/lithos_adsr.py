@@ -84,7 +84,7 @@ FIXES = {
 	"partner.env_mismatch": "Sandbox and production are mixed up: check the key against the Company ID.",
 	"partner.company_not_granted": "The merchant has not approved the app, or withdrew approval.",
 	"partner.grant_missing": "The merchant's approval was revoked. Ask them to approve the app again.",
-	"gateway.company_unknown": "No LithosPOS merchant has this Company ID. Correct it in Settings.",
+	"gateway.company_unknown": "No LithosPOS merchant has this Company ID. Correct it in Settings, or on the store if it overrides it.",
 	"partner.company_param_required": "Enter the Company ID in LithosPOS Settings.",
 	"gateway.company_required": "Enter the Company ID in LithosPOS Settings.",
 	"partner.scope_denied": "The key may not read this report. Check the app's API product.",
