@@ -18,7 +18,7 @@ The LithosPOS integration posts each outlet's trading day as one submitted **Bra
 
 #### How it works
 
-- The sync runs every night at **05:00 Asia/Dubai** (`hooks.py`). It pulls yesterday plus **Look-back Days** (default 7), so LithosPOS's late corrections are picked up. It needs System Settings → Time Zone set to `Asia/Dubai`.
+- The sync runs every night at **02:00 Asia/Dubai** (`hooks.py`). It pulls yesterday plus **Look-back Days** (default 7), so LithosPOS's late corrections are picked up. It needs System Settings → Time Zone set to `Asia/Dubai`.
 - Each store pulls its range in windows of up to 31 days.
   - Each window costs one `reports/daily-sales` request. A day missing from it had no trading and is recorded as **No sales**.
   - Each day that traded costs two more requests, `reports/items` and `reports/sales` (more pages above 100 bills).
@@ -76,7 +76,7 @@ The LithosPOS integration posts each outlet's trading day as one submitted **Bra
 3. Enter the production key and Company ID, plus any per-store overrides.
 4. Run **Test Connection** for every enabled store. Each must show *access granted*.
 5. **Parallel check:** run a Backfill of the last 30 days on 2–3 stores. Days already posted are only re-checked, never posted twice. Expect 0 *Changed* days and small variances, and look into every exception before go-live.
-6. Tick **Enabled**. Watch the first two 05:00 runs in the Lithos Sync Console.
+6. Tick **Enabled**. Watch the first two 02:00 runs in the Lithos Sync Console.
 
 #### Errors
 

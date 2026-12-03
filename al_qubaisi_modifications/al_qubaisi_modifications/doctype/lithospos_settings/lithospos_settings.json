@@ -127,7 +127,7 @@
   },
   {
    "default": "7",
-   "description": "The nightly run (05:00) also re-pulls this many earlier days. It posts any day still missing and flags a posted day whose Lithos total has changed. LithosPOS recommends 7, so late corrections are picked up.",
+   "description": "The nightly run (02:00) also re-pulls this many earlier days. It posts any day still missing and flags a posted day whose Lithos total has changed. LithosPOS recommends 7, so late corrections are picked up.",
    "fieldname": "look_back_days",
    "fieldtype": "Int",
    "label": "Look-back Days",
@@ -159,7 +159,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-03 18:00:00.000000",
+ "modified": "2026-12-03 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Al-Qubaisi Modifications",
  "name": "LithosPOS Settings",

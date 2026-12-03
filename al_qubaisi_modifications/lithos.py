@@ -25,7 +25,7 @@ The data model (hybrid, decided 1 Dec 2026):
 * LithosPOS recommends pulling after the trading day closes (04:00-06:00 store time) with
   a 7-day look-back, so late corrections are picked up.
 
-How a run works (M4, M5). Every trigger - the 05:00 schedule, a Quick Sync, a
+How a run works (M4, M5). Every trigger - the 02:00 schedule, a Quick Sync, a
 backfill, an hourly retry - creates a Lithos Sync Run and queues one background job
 per store, so one slow or failing store never holds up the others. A job pulls its
 range in 31-day windows and writes each store-day in its own transaction, recording
@@ -1232,7 +1232,7 @@ def send_alert(run):
 
 
 def sync_yesterday():
-	"""Scheduled entry point. Runs at 05:00 Asia/Dubai (hooks.py), with a 7-day look-back by default.
+	"""Scheduled entry point. Runs at 02:00 Asia/Dubai (hooks.py), with a 7-day look-back by default.
 
 	Pulls yesterday plus the look-back days in one job per store: a missed day is
 	posted late, a day LithosPOS corrected before posting is picked up, and a day that
