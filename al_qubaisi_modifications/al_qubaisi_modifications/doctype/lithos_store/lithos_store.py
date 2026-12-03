@@ -19,6 +19,9 @@ class LithosStore(Document):
 	def validate(self):
 		# The id is part of the API URL, so stray whitespace would 404 every night.
 		self.store_id = (self.store_id or "").strip()
+		self.lithos_company_id = (self.lithos_company_id or "").strip()
+		if self.lithos_company_id and not self.lithos_company_id.isdigit():
+			frappe.throw(_("LithosPOS Company ID must be numeric."))
 		self.validate_company_links()
 		self.validate_ledger()
 

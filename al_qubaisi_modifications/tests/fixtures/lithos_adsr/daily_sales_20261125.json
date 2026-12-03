@@ -1,0 +1,21 @@
+{
+ "data": [
+  {
+   "date": "2026-11-25",
+   "grossSales": 39.35,
+   "taxAmount": 1.87,
+   "discountAmount": 0,
+   "refundAmount": 0,
+   "netSales": 39.35,
+   "transactionCount": 2
+  }
+ ],
+ "meta": {
+  "from": "2026-11-25",
+  "to": "2026-11-25",
+  "storeIds": [
+   1
+  ],
+  "days": 1
+ }
+}

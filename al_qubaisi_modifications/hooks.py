@@ -188,7 +188,8 @@ scheduler_events = {
 		"al_qubaisi_modifications.lithos.retry_failed",
 	],
 	"cron": {
-		# 02:00 Asia/Dubai - late enough for tills trading past midnight to have closed out.
+		# 02:00 Asia/Dubai, the time Al-Qubaisi's earlier feed used. LithosPOS advises 04:00-06:00
+		# for tills trading past midnight; the 7-day look-back picks up anything that closes later.
 		"0 2 * * *": [
 			"al_qubaisi_modifications.lithos.sync_yesterday",
 		],

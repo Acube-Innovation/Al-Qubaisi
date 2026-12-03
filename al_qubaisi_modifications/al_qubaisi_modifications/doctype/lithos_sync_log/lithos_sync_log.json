@@ -28,6 +28,18 @@
   "lines_without_bom",
   "col_break_items",
   "hold_reason",
+  "sec_adsr",
+  "adsr_expected_net",
+  "adsr_variance",
+  "adsr_bills",
+  "adsr_gross_sales",
+  "adsr_tax",
+  "col_break_adsr",
+  "adsr_discount",
+  "adsr_refund",
+  "adsr_net_sales",
+  "adsr_transactions",
+  "daily_sales_payload",
   "sec_attempts",
   "retry_count",
   "last_attempt",
@@ -125,7 +137,7 @@
    "read_only": 1
   },
   {
-   "description": "Information only: Sale already excludes voids.",
+   "description": "Legacy feed only. The ADSR API excludes voided bills.",
    "fieldname": "void_total",
    "fieldtype": "Currency",
    "label": "Voided",
@@ -190,6 +202,87 @@
    "read_only": 1
   },
   {
+   "collapsible": 1,
+   "fieldname": "sec_adsr",
+   "fieldtype": "Section Break",
+   "label": "Daily Sales (ADSR)"
+  },
+  {
+   "fieldname": "adsr_expected_net",
+   "fieldtype": "Currency",
+   "label": "Bills Net",
+   "description": "Sum of taxableAmount over the day's bills (LithosPOS sales report). The item lines must match it.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "adsr_variance",
+   "fieldtype": "Currency",
+   "label": "Reconciliation Variance",
+   "description": "Lithos Net minus Bills Net, rounded to 2 decimals.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "adsr_bills",
+   "fieldtype": "Int",
+   "label": "Bills",
+   "read_only": 1,
+   "description": "Bills in the sales report for the day."
+  },
+  {
+   "fieldname": "adsr_gross_sales",
+   "fieldtype": "Currency",
+   "label": "Gross Sales",
+   "description": "daily-sales grossSales (information only).",
+   "read_only": 1
+  },
+  {
+   "fieldname": "adsr_tax",
+   "fieldtype": "Currency",
+   "label": "Tax",
+   "description": "daily-sales taxAmount.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_break_adsr",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "adsr_discount",
+   "fieldtype": "Currency",
+   "label": "Discount",
+   "description": "daily-sales discountAmount.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "adsr_refund",
+   "fieldtype": "Currency",
+   "label": "Refunds",
+   "description": "daily-sales refundAmount. Recorded only; refunds are not posted.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "adsr_net_sales",
+   "fieldtype": "Currency",
+   "label": "Net Sales",
+   "description": "daily-sales netSales.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "adsr_transactions",
+   "fieldtype": "Int",
+   "label": "Transactions",
+   "read_only": 1,
+   "description": "daily-sales transactionCount."
+  },
+  {
+   "fieldname": "daily_sales_payload",
+   "fieldtype": "Code",
+   "label": "Daily Sales Row",
+   "options": "JSON",
+   "read_only": 1,
+   "description": "The daily-sales row exactly as received, plus the bill totals used for reconciliation."
+  },
+  {
    "fieldname": "sec_attempts",
    "fieldtype": "Section Break",
    "label": "Attempts"
@@ -231,7 +324,7 @@
    "label": "Lithos Payload"
   },
   {
-   "description": "The day's Sale group as LithosPOS sent it. Held days are re-posted from it.",
+   "description": "The day's item lines in normalised form (Source adsr-v1, raw rows under Raw). Held days are re-posted from it.",
    "fieldname": "payload",
    "fieldtype": "Code",
    "label": "Sale Group",

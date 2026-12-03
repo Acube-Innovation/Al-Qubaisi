@@ -5,7 +5,7 @@ import frappe
 DEFAULTS = {
 	"default_sync_policy": "Hold",
 	"hold_without_bom": 0,
-	"look_back_days": 3,
+	"look_back_days": 7,
 	"max_retries": 3,
 }
 

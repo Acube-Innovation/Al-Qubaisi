@@ -1,0 +1,75 @@
+{
+ "data": [
+  {
+   "date": "2026-11-25",
+   "grossSales": 39.35,
+   "taxAmount": 1.87,
+   "discountAmount": 0,
+   "refundAmount": 0,
+   "netSales": 39.35,
+   "transactionCount": 2
+  },
+  {
+   "date": "2026-11-26",
+   "grossSales": 39.35,
+   "taxAmount": 1.87,
+   "discountAmount": 0,
+   "refundAmount": 0,
+   "netSales": 39.35,
+   "transactionCount": 2
+  },
+  {
+   "date": "2026-11-27",
+   "grossSales": 39.35,
+   "taxAmount": 1.87,
+   "discountAmount": 0,
+   "refundAmount": 0,
+   "netSales": 39.35,
+   "transactionCount": 2
+  },
+  {
+   "date": "2026-11-28",
+   "grossSales": 39.35,
+   "taxAmount": 1.87,
+   "discountAmount": 0,
+   "refundAmount": 0,
+   "netSales": 39.35,
+   "transactionCount": 2
+  },
+  {
+   "date": "2026-11-29",
+   "grossSales": 39.35,
+   "taxAmount": 1.87,
+   "discountAmount": 0,
+   "refundAmount": 0,
+   "netSales": 39.35,
+   "transactionCount": 2
+  },
+  {
+   "date": "2026-11-30",
+   "grossSales": 93.47,
+   "taxAmount": 4.02,
+   "discountAmount": 2,
+   "refundAmount": 0,
+   "netSales": 91.47,
+   "transactionCount": 5
+  },
+  {
+   "date": "2026-12-01",
+   "grossSales": 88.43,
+   "taxAmount": 3.82,
+   "discountAmount": 3.4,
+   "refundAmount": 4.72,
+   "netSales": 80.3,
+   "transactionCount": 5
+  }
+ ],
+ "meta": {
+  "from": "2026-11-01",
+  "to": "2026-12-01",
+  "storeIds": [
+   1
+  ],
+  "days": 7
+ }
+}
