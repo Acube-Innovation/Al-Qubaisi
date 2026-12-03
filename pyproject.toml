@@ -9,6 +9,9 @@ readme = "README.md"
 dynamic = ["version"]
 dependencies = [
     # "frappe~=15.0.0" # Installed and managed by bench.
+    # setuptools 81+ dropped pkg_resources, which the dropbox package that Frappe's
+    # Dropbox Settings imports still needs; without it `bench migrate` fails.
+    "setuptools<81",
 ]
 
 [build-system]
