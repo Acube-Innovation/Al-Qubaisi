@@ -3,6 +3,7 @@
 
 frappe.ui.form.on("LithosPOS Settings", {
 	refresh(frm) {
+		add_store_order_buttons(frm);
 		frm.add_custom_button(__("Sync Console"), () => frappe.set_route("lithos-sync-console"));
 		frm.add_custom_button(__("Test Connection"), () => {
 			frappe.prompt(
@@ -103,4 +104,77 @@ function show_test_result(t) {
 			.map((note) => `<p>${note}</p>`)
 			.join("")}`,
 	});
+}
+
+// Store orders (LithosPOS Full API): sign-in, a test, and an on-demand pull.
+function add_store_order_buttons(frm) {
+	const callback = `${window.location.origin}/api/method/al_qubaisi_modifications.lithos_full.oauth_callback`;
+	frm.set_df_property(
+		"full_client_id",
+		"description",
+		__(
+			"From the LithosPOS console: Apps, your Full API app (lp_app_...). Register this redirect URI on the app's OAuth tab, exactly: {0}",
+			[`<code>${frappe.utils.escape_html(callback)}</code>`]
+		)
+	);
+	if (frappe.route_options && frappe.route_options.lithos_connected) {
+		frappe.show_alert({ message: __("Connected to LithosPOS."), indicator: "green" });
+	}
+	if (frm.doc.full_client_id && frm.doc.full_auth_mode === "Authorization code") {
+		frm.add_custom_button(
+			__("Connect to LithosPOS"),
+			() =>
+				frappe
+					.call("al_qubaisi_modifications.lithos_full.authorize_url")
+					.then((r) => (window.location.href = r.message)),
+			__("Store Orders")
+		);
+	}
+	if (frm.doc.full_client_id) {
+		frm.add_custom_button(
+			__("Test Store Orders"),
+			() =>
+				frappe
+					.call({
+						method: "al_qubaisi_modifications.lithos_full.test_store_orders",
+						freeze: true,
+						freeze_message: __("Asking LithosPOS…"),
+					})
+					.then((r) => {
+						const t = r.message;
+						const rows = t.stores
+							.map(
+								(s) =>
+									`<li>${__(
+										"Store {0}: {1} order(s) to the factory in the last 31 days",
+										[s.store, s.orders]
+									)}</li>`
+							)
+							.join("");
+						frappe.msgprint({
+							title: __("Signed in to merchant {0}", [t.merchant_id]),
+							message: rows
+								? `<ul>${rows}</ul>`
+								: __("No store is set to Pull Purchase Orders to the Factory."),
+							indicator: "green",
+						});
+					}),
+			__("Store Orders")
+		);
+	}
+	if (frm.doc.store_orders_enabled) {
+		frm.add_custom_button(
+			__("Pull Now"),
+			() =>
+				frappe
+					.call("al_qubaisi_modifications.lithos_store_orders.pull_now")
+					.then((r) => frappe.show_alert({ message: r.message, indicator: "blue" })),
+			__("Store Orders")
+		);
+		frm.add_custom_button(
+			__("Store Order List"),
+			() => frappe.set_route("List", "Lithos Store Order"),
+			__("Store Orders")
+		);
+	}
 }

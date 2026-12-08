@@ -24,7 +24,20 @@
   "look_back_days",
   "max_retries",
   "reconciliation_tolerance",
-  "alert_recipients"
+  "alert_recipients",
+  "sec_store_orders",
+  "store_orders_enabled",
+  "factory_company",
+  "factory_warehouse",
+  "factory_supplier_id",
+  "store_orders_from_date",
+  "col_break_full",
+  "full_auth_mode",
+  "full_client_id",
+  "full_client_secret",
+  "full_merchant_id",
+  "full_refresh_token",
+  "full_connected_on"
  ],
  "fields": [
   {
@@ -154,12 +167,101 @@
    "fieldname": "alert_recipients",
    "fieldtype": "Small Text",
    "label": "Alert Recipients"
+  },
+  {
+   "fieldname": "sec_store_orders",
+   "fieldtype": "Section Break",
+   "label": "Store Orders (LithosPOS Full API)",
+   "collapsible": 1,
+   "description": "A store orders stock from the factory with a purchase order in LithosPOS. ERPNext drafts the factory's Sales Order for it, and when the store receives the order in LithosPOS, submits the store's Purchase Invoice with the quantities received."
+  },
+  {
+   "fieldname": "store_orders_enabled",
+   "fieldtype": "Check",
+   "label": "Pull Store Purchase Orders",
+   "default": "0"
+  },
+  {
+   "fieldname": "factory_company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "label": "Factory Company",
+   "default": "Al Qubaisi Group",
+   "depends_on": "store_orders_enabled",
+   "mandatory_depends_on": "store_orders_enabled"
+  },
+  {
+   "fieldname": "factory_warehouse",
+   "fieldtype": "Link",
+   "options": "Warehouse",
+   "label": "Factory Warehouse",
+   "description": "Where the factory's Sales Orders deliver from.",
+   "depends_on": "store_orders_enabled",
+   "mandatory_depends_on": "store_orders_enabled"
+  },
+  {
+   "fieldname": "factory_supplier_id",
+   "fieldtype": "Data",
+   "label": "Factory Supplier ID in LithosPOS",
+   "description": "Only purchase orders to this LithosPOS supplier are orders to the factory.",
+   "depends_on": "store_orders_enabled",
+   "mandatory_depends_on": "store_orders_enabled"
+  },
+  {
+   "fieldname": "store_orders_from_date",
+   "fieldtype": "Date",
+   "label": "Pull Orders Dated From",
+   "description": "Orders dated before this are never pulled.",
+   "depends_on": "store_orders_enabled",
+   "mandatory_depends_on": "store_orders_enabled"
+  },
+  {
+   "fieldname": "col_break_full",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "full_auth_mode",
+   "fieldtype": "Select",
+   "label": "Full API Sign-in",
+   "options": "Authorization code\nClient credentials (sandbox)",
+   "default": "Authorization code",
+   "description": "Production apps use the authorization code: press Connect to LithosPOS. Client credentials work on sandbox merchants only."
+  },
+  {
+   "fieldname": "full_client_id",
+   "fieldtype": "Data",
+   "label": "Full API Client ID",
+   "description": "From the LithosPOS console: Apps, your Full API app (lp_app_...)."
+  },
+  {
+   "fieldname": "full_client_secret",
+   "fieldtype": "Password",
+   "label": "Full API Client Secret"
+  },
+  {
+   "fieldname": "full_merchant_id",
+   "fieldtype": "Data",
+   "label": "Merchant ID",
+   "description": "Set by Connect to LithosPOS. For a sandbox merchant, enter its Company ID."
+  },
+  {
+   "fieldname": "full_refresh_token",
+   "fieldtype": "Password",
+   "label": "Refresh Token",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "full_connected_on",
+   "fieldtype": "Datetime",
+   "label": "Connected On",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-03 20:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Al-Qubaisi Modifications",
  "name": "LithosPOS Settings",

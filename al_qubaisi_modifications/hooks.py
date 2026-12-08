@@ -155,14 +155,27 @@ doc_events = {
 	# Supply from Al Qubaisi Group to the outlet companies, at cost (M7, D12).
 	"Sales Order": {
 		"before_validate": "al_qubaisi_modifications.lithos_supply.sales_order_before_validate",
+		# Store orders raised in LithosPOS (lithos_store_orders).
+		"on_submit": "al_qubaisi_modifications.lithos_store_orders.sales_order_on_submit",
+		"on_cancel": "al_qubaisi_modifications.lithos_store_orders.sales_order_on_cancel",
+		"on_trash": "al_qubaisi_modifications.lithos_store_orders.sales_order_on_trash",
 	},
 	"Sales Invoice": {
 		"before_validate": "al_qubaisi_modifications.lithos_supply.sales_invoice_before_validate",
-		"on_submit": "al_qubaisi_modifications.lithos_supply.sales_invoice_on_submit",
+		# In this order: the outlet's Purchase Invoice is drafted first, then a store order
+		# already received in LithosPOS can submit it.
+		"on_submit": [
+			"al_qubaisi_modifications.lithos_supply.sales_invoice_on_submit",
+			"al_qubaisi_modifications.lithos_store_orders.sales_invoice_on_submit",
+		],
 		"before_cancel": "al_qubaisi_modifications.lithos_supply.sales_invoice_before_cancel",
 	},
 	"Purchase Invoice": {
-		"on_submit": "al_qubaisi_modifications.lithos_supply.purchase_invoice_on_submit",
+		"on_submit": [
+			"al_qubaisi_modifications.lithos_supply.purchase_invoice_on_submit",
+			# The store confirmed a factory invoice: once all are, receive the order in LithosPOS.
+			"al_qubaisi_modifications.lithos_store_orders.purchase_invoice_on_submit",
+		],
 	},
 }
 
@@ -188,6 +201,14 @@ scheduler_events = {
 		"al_qubaisi_modifications.lithos.retry_failed",
 	],
 	"cron": {
+		# Store orders to the factory, raised in LithosPOS. It has no webhooks yet, so it is polled:
+		# new orders every minute (one call), everything else every 15 minutes.
+		"* * * * *": [
+			"al_qubaisi_modifications.lithos_store_orders.sync_new_store_orders",
+		],
+		"*/15 * * * *": [
+			"al_qubaisi_modifications.lithos_store_orders.sync_store_orders",
+		],
 		# 02:00 Asia/Dubai, the time Al-Qubaisi's earlier feed used. LithosPOS advises 04:00-06:00
 		# for tills trading past midnight; the 7-day look-back picks up anything that closes later.
 		"0 2 * * *": [
@@ -279,3 +300,6 @@ override_doctype_dashboards = {
 # ignore_translatable_strings_from = []
 
 fixtures = [{"dt": "Accounting Dimension", "filters": [["document_type", "=", "Branch"]]}]
+
+# A draft Sales Order the factory deletes clears its Lithos Store Order in on_trash.
+ignore_links_on_delete = ["Lithos Store Order"]

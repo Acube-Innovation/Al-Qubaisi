@@ -170,7 +170,19 @@ def make_outlet_purchase_invoice(invoice, outlet):
 	pi.set("taxes", [])
 	if invoice.taxes:
 		set_input_vat(pi, outlet)
+
+	# A store order from LithosPOS: receive against the store's own Purchase Order.
+	from al_qubaisi_modifications.lithos_store_orders import link_store_purchase_order
+
+	unlinked = link_store_purchase_order(pi, invoice)
 	pi.insert(ignore_permissions=True)
+	if unlinked:
+		pi.add_comment(
+			"Comment",
+			_("Not linked to the store's Purchase Order (rate or quantity differs from it): {0}.").format(
+				", ".join(sorted(set(unlinked)))
+			),
+		)
 	if flt(pi.total_taxes_and_charges, 2) != flt(invoice.total_taxes_and_charges, 2):
 		pi.add_comment(
 			"Comment",
@@ -204,9 +216,17 @@ def sales_invoice_on_submit(doc, method=None):
 		return
 
 	frappe.db.savepoint("lithos_supply")
+	# The factory user who submits the invoice may, rightly, see nothing of the outlet company, and
+	# ERPNext builds the outlet's document with its submitter's permissions. The system makes it.
+	submitter = frappe.session.user
+	frappe.set_user("Administrator")
 	try:
 		pi = make_outlet_purchase_invoice(doc, outlet)
+		pi.add_comment(
+			"Comment", _("Created when {0} submitted {1}.").format(submitter, doc.name)
+		)
 	except Exception as e:
+		frappe.set_user(submitter)
 		frappe.db.rollback(save_point="lithos_supply")
 		frappe.log_error(
 			title=f"Outlet Purchase Invoice not created ({doc.name})",
@@ -221,6 +241,7 @@ def sales_invoice_on_submit(doc, method=None):
 			),
 		)
 		return
+	frappe.set_user(submitter)
 	doc.add_comment(
 		"Comment",
 		_("Draft Purchase Invoice {0} created in {1}, receiving into {2}, for the outlet to confirm.").format(

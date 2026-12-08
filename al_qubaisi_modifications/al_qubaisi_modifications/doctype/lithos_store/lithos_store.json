@@ -18,6 +18,7 @@
   "sync_enabled",
   "sync_from_date",
   "sync_policy",
+  "store_orders",
   "sec_posting",
   "warehouse",
   "cost_center",
@@ -112,6 +113,13 @@
    "fieldtype": "Select",
    "label": "Unmapped Item Policy",
    "options": "\nHold\nSuspense\nAuto-create"
+  },
+  {
+   "fieldname": "store_orders",
+   "fieldtype": "Check",
+   "label": "Pull Purchase Orders to the Factory",
+   "default": "0",
+   "description": "Purchase orders this store raises to the factory in LithosPOS become draft Sales Orders in the factory."
   },
   {
    "fieldname": "sec_posting",
@@ -243,7 +251,7 @@
    "link_fieldname": "store"
   }
  ],
- "modified": "2026-11-04 09:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Al-Qubaisi Modifications",
  "name": "Lithos Store",

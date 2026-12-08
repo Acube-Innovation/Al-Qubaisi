@@ -31,6 +31,31 @@ class LithosPOSSettings(Document):
 			frappe.throw(_("Requests per Minute must be between 1 and {0}.").format(MAX_REQUESTS_PER_MINUTE))
 
 		self.validate_api_key()
+		self.validate_store_orders()
+
+	def validate_store_orders(self):
+		self.full_client_id = (self.full_client_id or "").strip()
+		self.factory_supplier_id = (self.factory_supplier_id or "").strip()
+		self.full_merchant_id = (self.full_merchant_id or "").strip()
+		if self.full_client_id and not self.full_client_id.startswith("lp_app_"):
+			frappe.throw(_("Full API Client ID must start with lp_app_ (from the LithosPOS console)."))
+		if self.full_auth_mode == "Client credentials (sandbox)" and self.full_client_id.startswith(
+			"lp_app_pk"
+		):
+			frappe.throw(
+				_("Client credentials work on sandbox apps only. Use Authorization code for this app.")
+			)
+		if not self.store_orders_enabled:
+			return
+		if self.factory_supplier_id and not self.factory_supplier_id.isdigit():
+			frappe.throw(_("Factory Supplier ID must be the numeric LithosPOS supplier id."))
+		if (
+			self.factory_warehouse
+			and frappe.db.get_value("Warehouse", self.factory_warehouse, "company") != self.factory_company
+		):
+			frappe.throw(_("Factory Warehouse must belong to {0}.").format(self.factory_company))
+		if not (self.full_client_id and self.get_password("full_client_secret", raise_exception=False)):
+			frappe.throw(_("Pulling store orders needs the Full API Client ID and Client Secret."))
 
 	def validate_api_key(self):
 		# Before save, a Password field holds the new value if it was typed, or asterisks if it

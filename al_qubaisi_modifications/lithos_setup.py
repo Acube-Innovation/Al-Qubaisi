@@ -456,8 +456,9 @@ class Importer:
 				if company not in added:
 					added.append(company)
 
-		# Supplies arrive as inter-company invoices, never against a Purchase Order or
-		# Receipt, so the global "Purchase Order Required" must not apply to them.
+		# Supplies arrive as inter-company invoices. Store orders from LithosPOS link them to the
+		# store's Purchase Order where the rate allows; other supplies have none, so the global
+		# "Purchase Order Required" must not apply to them.
 		waived = []
 		for fieldname in (
 			"allow_purchase_invoice_creation_without_purchase_order",

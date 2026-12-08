@@ -1,0 +1,297 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-07 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "in_create": 1,
+ "field_order": [
+  "lithos_po_id",
+  "order_no",
+  "store",
+  "outlet_company",
+  "branch",
+  "col_break_order",
+  "status",
+  "lithos_status",
+  "sales_order",
+  "purchase_order",
+  "order_date",
+  "required_date",
+  "sec_items",
+  "items",
+  "sec_receipt",
+  "received_on",
+  "supplier_invoice_no",
+  "col_break_receipt",
+  "purchase_invoices",
+  "factory_confirmed_on",
+  "lithos_receipt",
+  "lithos_receipt_message",
+  "sec_log",
+  "message",
+  "col_break_log",
+  "last_pulled",
+  "lines_hash",
+  "sec_raw",
+  "raw"
+ ],
+ "fields": [
+  {
+   "fieldname": "lithos_po_id",
+   "fieldtype": "Data",
+   "label": "LithosPOS Order ID",
+   "read_only": 1,
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "order_no",
+   "fieldtype": "Data",
+   "label": "LithosPOS Order No",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "store",
+   "fieldtype": "Link",
+   "label": "Store",
+   "options": "Lithos Store",
+   "read_only": 1,
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "outlet_company",
+   "fieldtype": "Link",
+   "label": "Outlet Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Branch",
+   "options": "Branch",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_break_order",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Held\nSales Order Draft\nSales Order Submitted\nReceived in LithosPOS\nStock Received\nVoided\nFailed",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "default": "Held"
+  },
+  {
+   "fieldname": "lithos_status",
+   "fieldtype": "Select",
+   "label": "LithosPOS Status",
+   "options": "Open\nPartially Received\nReceived\nVoided",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sales_order",
+   "fieldtype": "Link",
+   "label": "Sales Order",
+   "options": "Sales Order",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "purchase_order",
+   "fieldtype": "Link",
+   "label": "Store Purchase Order",
+   "options": "Purchase Order",
+   "read_only": 1,
+   "description": "The store's own order in its company, linked to the factory's Sales Order. Submitted when the factory submits the Sales Order."
+  },
+  {
+   "fieldname": "order_date",
+   "fieldtype": "Date",
+   "label": "Order Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "required_date",
+   "fieldtype": "Date",
+   "label": "Expected Delivery",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_items",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Lithos Store Order Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_receipt",
+   "fieldtype": "Section Break",
+   "label": "Receipt in LithosPOS"
+  },
+  {
+   "fieldname": "received_on",
+   "fieldtype": "Date",
+   "label": "Received On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_invoice_no",
+   "fieldtype": "Data",
+   "label": "Supplier Invoice No",
+   "read_only": 1,
+   "description": "The factory's Sales Invoice, as the LithosPOS order carries it."
+  },
+  {
+   "fieldname": "col_break_receipt",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "purchase_invoices",
+   "fieldtype": "Small Text",
+   "label": "Outlet Purchase Invoices",
+   "read_only": 1
+  },
+  {
+   "fieldname": "factory_confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Factory Confirmed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lithos_receipt",
+   "fieldtype": "Select",
+   "label": "Receipt in LithosPOS",
+   "options": "\nPending\nSent\nFailed\nNot Needed",
+   "read_only": 1,
+   "description": "Once the store confirms its Purchase Invoices in ERPNext, the received quantities are put on the LithosPOS order and it is received there."
+  },
+  {
+   "fieldname": "lithos_receipt_message",
+   "fieldtype": "Small Text",
+   "label": "Receipt Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_log",
+   "fieldtype": "Section Break",
+   "label": "Last Pull"
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_break_log",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_pulled",
+   "fieldtype": "Datetime",
+   "label": "Last Pulled",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lines_hash",
+   "fieldtype": "Data",
+   "label": "Lines Hash",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "sec_raw",
+   "fieldtype": "Section Break",
+   "label": "LithosPOS Data",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "raw",
+   "fieldtype": "Code",
+   "label": "Order as LithosPOS Sent It",
+   "options": "JSON",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-07 23:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Al-Qubaisi Modifications",
+ "name": "Lithos Store Order",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "role": "System Manager",
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "role": "Lithos Manager",
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "role": "Sales Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "role": "Sales User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "role": "Stock Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "order_no",
+ "show_title_field_in_link": 0,
+ "track_changes": 1
+}

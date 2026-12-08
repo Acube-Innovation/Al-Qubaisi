@@ -3,6 +3,7 @@
 
 frappe.ui.form.on("Sales Order", {
 	refresh(frm) {
+		show_store_order(frm);
 		if (frm.doc.docstatus !== 0) {
 			return;
 		}
@@ -29,3 +30,30 @@ frappe.ui.form.on("Sales Order", {
 		);
 	},
 });
+
+// A Sales Order drafted from a store's purchase order in LithosPOS.
+function show_store_order(frm) {
+	if (!frm.doc.custom_lithos_store_order) return;
+	frm.set_df_property("customer", "read_only", 1);
+	frm.set_df_property("company", "read_only", 1);
+	frappe.db
+		.get_value("Lithos Store Order", frm.doc.custom_lithos_store_order, [
+			"store",
+			"order_no",
+			"status",
+		])
+		.then(({ message: o }) => {
+			if (!o) return;
+			const link = `<a href="/app/lithos-store-order/${encodeURIComponent(
+				frm.doc.custom_lithos_store_order
+			)}">${frappe.utils.escape_html(o.order_no)}</a>`;
+			frm.dashboard.set_headline_alert(
+				__("Store {0} ordered this in LithosPOS (order {1}, {2}).", [
+					frappe.utils.escape_html(o.store),
+					link,
+					__(o.status),
+				]) + (frm.doc.docstatus === 0 ? " " + __("Check the quantities and submit.") : ""),
+				"blue"
+			);
+		});
+}
