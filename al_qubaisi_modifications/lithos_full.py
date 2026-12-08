@@ -455,9 +455,32 @@ def test_store_orders():
 	frappe.only_for(("System Manager", "Lithos Manager"))
 	settings = frappe.get_doc("LithosPOS Settings")
 	client = FullClient(settings)
-	client.token(force=True)
+	try:
+		client.token(force=True)
+	except LithosAPIError as e:
+		hint = ""
+		if e.code in ("developer.invalid_client", "invalid_client", "oauth.invalid_client"):
+			hint = _(
+				"Check the Full API Client ID and Client Secret (rotate the secret in the LithosPOS console if unsure)."
+			)
+		elif e.code in ("developer.use_oauth", "unauthorized_client"):
+			hint = _("This is a production app: set Full API Sign-in to Authorization code and Connect.")
+		frappe.throw(
+			_("LithosPOS refused the sign-in: {0}").format(e) + (f"<br><br>{hint}" if hint else ""),
+			title=_("Store orders sign-in failed"),
+		)
 	result = []
 	for store in frappe.get_all("Lithos Store", filters={"store_orders": 1}, pluck="name", order_by="name"):
-		orders = client.purchase_orders(store, settings.factory_supplier_id, add_days(today(), -31), today())
+		try:
+			orders = client.purchase_orders(
+				store, settings.factory_supplier_id, add_days(today(), -31), today()
+			)
+		except LithosAPIError as e:
+			frappe.throw(
+				_("Signed in to merchant {0}, but listing store {1}'s orders failed: {2}").format(
+					client.merchant_id, store, e
+				),
+				title=_("Store orders test failed"),
+			)
 		result.append({"store": store, "orders": len(orders)})
 	return {"merchant_id": client.merchant_id, "stores": result}
