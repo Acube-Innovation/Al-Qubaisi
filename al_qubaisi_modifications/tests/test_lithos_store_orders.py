@@ -97,6 +97,34 @@ class TestNormalise(FrappeTestCase):
 			("3", "Oil", "123", 2.0),
 		)
 
+	def test_real_sandbox_list_row(self):
+		# GET /v1/purchase-orders as the LithosPOS sandbox answered it (merchant 14992, Dec 2026).
+		raw = {
+			"ID": 9001,
+			"OrderNo": 9001,
+			"InvNo": "PUR-9001",
+			"Supplier": "Demo Wholesale Co.",
+			"SupplierId": 9001,
+			"Date": "2026-12-01 10:00:00",
+			"ReciveDate": "2026-12-01 10:30:00",
+			"StoreId": 1,
+			"Status": "Done",
+			"StatusCode": 1,
+			"PurchStatus": 1,
+			"Narration": "Demo purchase",
+		}
+		order = normalise_order(raw)
+		self.assertEqual(
+			(order.id, order.order_no, order.store_id, order.supplier_id, order.invoice_no),
+			("9001", "9001", "1", "9001", "PUR-9001"),
+		)
+		self.assertEqual(order.date, "2026-12-01 10:00:00")
+		self.assertEqual(order.narration, "Demo purchase")
+		self.assertEqual(order.purch_status, 1)
+		self.assertFalse(order.voided)
+		self.assertIsNone(order.lines)
+		self.assertTrue(normalise_order(dict(raw, StatusCode=0)).voided)
+
 	def test_catalogue_item_and_variant(self):
 		raw = {
 			"id": 9102,

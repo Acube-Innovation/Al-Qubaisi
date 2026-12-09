@@ -307,8 +307,16 @@ def data_of(body):
 
 
 def pick(row, *keys, default=None):
+	"""The first non-empty value under any of ``keys``. LithosPOS mixes key styles between
+	endpoints (``storeId`` in the docs, ``StoreId`` and ``ID`` in real list responses), so a key
+	that is not found as written is looked up again ignoring case."""
+	folded = None
 	for key in keys:
 		value = row.get(key)
+		if value in (None, ""):
+			if folded is None:
+				folded = {str(k).lower(): v for k, v in row.items()}
+			value = folded.get(key.lower())
 		if value not in (None, ""):
 			return value
 	return default
@@ -325,8 +333,13 @@ def text(value):
 def normalise_order(raw):
 	"""A purchase order as this integration reads it, whatever the exact response keys are."""
 	lines = pick(raw, "items", "lines", "details", "purchaseItems", "purchaseDetails", default=None)
-	status = pick(raw, "status", default=1)
-	voided = bool(pick(raw, "isVoid", "voided", "isVoided", default=False)) or text(status) == "0"
+	# Real list rows carry Status as text ("Done") and StatusCode as the 1 active / 0 voided flag.
+	status = pick(raw, "statusCode", "status", default=1)
+	voided = (
+		bool(pick(raw, "isVoid", "voided", "isVoided", default=False))
+		or text(status) == "0"
+		or text(pick(raw, "status")).lower() in ("void", "voided", "cancelled", "canceled")
+	)
 	return frappe._dict(
 		id=text(pick(raw, "id", "purchId", "purchaseId", "purchaseOrderId")),
 		order_no=text(pick(raw, "orderNo", "order_no", "purchNo")),
@@ -334,7 +347,7 @@ def normalise_order(raw):
 		supplier_id=text(pick(raw, "supplierId", "supplier_id")),
 		date=pick(raw, "date", "orderDate"),
 		recive_date=pick(raw, "reciveDate", "receiveDate", "receivedDate"),
-		invoice_no=text(pick(raw, "invoNo", "invoiceNo")),
+		invoice_no=text(pick(raw, "invoNo", "invNo", "invoiceNo")),
 		narration=text(pick(raw, "narration", "remarks")),
 		purch_status=cint(pick(raw, "purchStatus", "purch_status", default=PURCH_DRAFT)),
 		voided=voided,
