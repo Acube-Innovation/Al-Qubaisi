@@ -272,6 +272,10 @@ class FullClient:
 	def purchase_order(self, po_id):
 		body = self.get(f"purchase-orders/{po_id}")
 		data = data_of(body)
+		if isinstance(data, dict) and isinstance(data.get("master"), dict):
+			# GET /purchase-orders/:id answers {"master": {...}, "details": [lines], "expenses": []},
+			# and the master carries no id of its own.
+			data = {**data["master"], "details": data.get("details") or [], "ID": po_id}
 		if not isinstance(data, dict):
 			raise LithosAPIError(
 				200, "unexpected_shape", _("Purchase order {0} came back empty.").format(po_id)
@@ -356,7 +360,7 @@ def normalise_order(raw):
 
 
 def normalise_line(raw):
-	item = raw.get("item")
+	item = pick(raw, "item")  # "Item" (the name) on real GET /purchase-orders/:id lines
 	nested = item if isinstance(item, dict) else {}
 	return frappe._dict(
 		line_id=text(pick(raw, "id", "lineId", "purchItemId")),

@@ -125,6 +125,33 @@ class TestNormalise(FrappeTestCase):
 		self.assertIsNone(order.lines)
 		self.assertTrue(normalise_order(dict(raw, StatusCode=0)).voided)
 
+	def test_real_sandbox_single_order(self):
+		# GET /v1/purchase-orders/9002 as the LithosPOS sandbox answered it (Dec 2026), trimmed.
+		body = {
+			"data": {
+				"master": {
+					"OrderNo": 53353, "InvNo": None, "Date": "2026-12-09 00:00:00", "SupplierId": 9001,
+					"StoreId": 1, "PurchStatus": 0, "Status": 1, "Narration": "Store order",
+				},
+				"details": [
+					{"ID": 9003, "PurchaseId": 9002, "ItemId": 9004, "Item": "Espresso Beans  ",
+						"Barcode": "900000000004", "Sku": "ING-001", "Qty": 10, "Rate": 0.05, "VariantId": 0},
+				],
+				"expenses": [],
+			}
+		}
+		client = MagicMock()
+		client.get.return_value = body
+		order = normalise_order(lithos_full.FullClient.purchase_order(client, "9002"))
+		self.assertEqual((order.id, order.store_id, order.supplier_id), ("9002", "1", "9001"))
+		self.assertEqual(order.purch_status, 0)
+		self.assertFalse(order.voided)
+		line = order.lines[0]
+		self.assertEqual(
+			(line.line_id, line.item_id, line.sku, line.item_name, line.barcode, line.qty, line.rate),
+			("9003", "9004", "ING-001", "Espresso Beans", "900000000004", 10, 0.05),
+		)
+
 	def test_catalogue_item_and_variant(self):
 		raw = {
 			"id": 9102,
