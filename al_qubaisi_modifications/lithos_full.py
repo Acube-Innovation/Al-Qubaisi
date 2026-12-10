@@ -286,11 +286,9 @@ class FullClient:
 		"""PATCH a purchase order. ``items``, when sent, is the order's new set of lines."""
 		return self.patch(f"purchase-orders/{po_id}", body)
 
-	def receive_purchase_order(self, po_id, invoice_no, receive_date):
-		"""Receive an order: raises stock at its store and closes it. Quantities are as on the order."""
-		return self.patch(
-			f"purchase-orders/{po_id}/receive", {"invoNo": invoice_no, "reciveDate": str(receive_date)}
-		)
+	def receive_purchase_order(self, po_id, invoice_no, items):
+		"""Receive stock against an order: each item's recivedQty is what arrives in this call."""
+		return self.patch(f"purchase-orders/{po_id}/receive", {"invoNo": invoice_no, "items": items})
 
 	def item(self, item_id):
 		body = self.get(f"items/{item_id}")
