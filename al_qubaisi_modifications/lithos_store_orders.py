@@ -926,11 +926,54 @@ def cancel_store_purchase_order(order, so):
 
 
 def sales_invoice_on_submit(doc, method=None):
-	"""After the outlet's Purchase Invoice is drafted: an order already received can be finished."""
+	"""After the outlet's Purchase Invoice is drafted: an order already received can be finished,
+	and any other store order's Purchase Invoice is submitted with the factory's invoice."""
+	submit = False
 	for sales_order in {row.sales_order for row in doc.items if row.sales_order}:
 		name = frappe.db.get_value("Sales Order", sales_order, "custom_lithos_store_order")
-		if name and frappe.db.get_value("Lithos Store Order", name, "status") == RECEIVED_IN_LITHOS:
+		if not name:
+			continue
+		if frappe.db.get_value("Lithos Store Order", name, "status") == RECEIVED_IN_LITHOS:
 			enqueue_receive(name)
+		else:
+			submit = True
+	if submit and not doc.is_return:
+		submit_store_invoices(doc)
+
+
+def submit_store_invoices(invoice):
+	"""The store only orders in LithosPOS: what the factory invoices, the store receives.
+
+	Its Purchase Invoice on_submit then receives the order in LithosPOS. A failure never stops
+	the factory's invoice: the draft stays for the store to submit."""
+	submitter = frappe.session.user
+	for name in frappe.get_all(
+		"Purchase Invoice",
+		filters={"inter_company_invoice_reference": invoice.name, "docstatus": 0},
+		pluck="name",
+	):
+		frappe.db.savepoint("lithos_store_pi")
+		frappe.set_user("Administrator")  # the factory user may see nothing of the outlet company
+		try:
+			pi = frappe.get_doc("Purchase Invoice", name)
+			pi.submit()
+			pi.add_comment("Comment", _("Submitted when {0} submitted {1}.").format(submitter, invoice.name))
+		except Exception as e:
+			frappe.db.rollback(save_point="lithos_store_pi")
+			frappe.log_error(
+				title=f"Store Purchase Invoice not submitted ({name})",
+				message=frappe.get_traceback(with_context=True),
+				reference_doctype="Purchase Invoice",
+				reference_name=name,
+			)
+			invoice.add_comment(
+				"Comment",
+				_("The store's Purchase Invoice {0} was left as a draft: {1}").format(
+					frappe.get_desk_link("Purchase Invoice", name), strip_html(str(e))[:300]
+				),
+			)
+		finally:
+			frappe.set_user(submitter)
 
 
 def enqueue_receive(name):
