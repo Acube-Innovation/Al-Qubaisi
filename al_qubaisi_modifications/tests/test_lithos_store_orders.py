@@ -271,9 +271,9 @@ class TestFullClient(FrappeTestCase):
 			patch.object(FullClient, "_mint", return_value={"access_token": "t", "expires_in": 900}),
 			patch.object(client.session, "patch", return_value=FakeResponse(200, {"data": {"id": 9912}})) as sent,
 		):
-			client.receive_purchase_order(9912, "SINV-0001", "2026-12-07")
+			client.receive_purchase_order(9912, "SINV-0001", [{"id": 1, "itemId": 9101, "recivedQty": 5}])
 		self.assertTrue(sent.call_args.args[0].endswith("/v1/purchase-orders/9912/receive"))
-		self.assertEqual(sent.call_args.kwargs["json"], {"invoNo": "SINV-0001", "reciveDate": "2026-12-07"})
+		self.assertEqual(sent.call_args.kwargs["json"], {"invoNo": "SINV-0001", "items": [{"id": 1, "itemId": 9101, "recivedQty": 5}]})
 		self.assertEqual(sent.call_args.kwargs["headers"]["Authorization"], "Bearer t")
 
 
@@ -303,13 +303,12 @@ class TestReceiptToLithos(FrappeTestCase):
 		self.assertEqual(
 			lines,
 			[
-				{"id": 1, "itemId": 9101, "variantId": 0, "qty": 90, "rate": 0.8, "taxableAmount": 72.0},
-				# Nothing arrived: kept at 0, since a line left out of a PATCH is deleted.
-				{"id": 2, "itemId": 9102, "variantId": 55, "qty": 0, "rate": 3.2, "taxableAmount": 0.0},
+				{"id": 1, "itemId": 9101, "variantId": 0, "recivedQty": 90, "rate": 0.8, "taxableAmount": 72.0},
+				{"id": 2, "itemId": 9102, "variantId": 55, "recivedQty": 0, "rate": 3.2, "taxableAmount": 0.0},
 			],
 		)
 
-	def test_patches_quantities_then_receives(self):
+	def test_receives_with_quantities_in_one_call(self):
 		from al_qubaisi_modifications import lithos_store_orders as so
 
 		client = MagicMock()
@@ -318,13 +317,10 @@ class TestReceiptToLithos(FrappeTestCase):
 		with patch.object(so, "store_order_settings", return_value=True), patch("frappe.get_doc"):
 			so.push_receipt(doc, client)
 		self.assertEqual(doc.lithos_receipt, so.RECEIPT_SENT)
-		self.assertEqual(client.method_calls[1].args[0], "9912")
-		self.assertEqual([line["qty"] for line in client.method_calls[1].args[1]["items"]], [90, 0])
-		client.receive_purchase_order.assert_called_once_with("9912", "SINV-0001", "2026-12-07")
-		self.assertEqual(
-			[c[0] for c in client.method_calls],
-			["purchase_order", "update_purchase_order", "receive_purchase_order"],
-		)
+		self.assertEqual([c[0] for c in client.method_calls], ["purchase_order", "receive_purchase_order"])
+		po_id, invoice_no, items = client.receive_purchase_order.call_args.args
+		self.assertEqual((po_id, invoice_no), ("9912", "SINV-0001"))
+		self.assertEqual([line["recivedQty"] for line in items], [90, 0])
 
 	def test_already_received_or_voided_is_not_written(self):
 		from al_qubaisi_modifications import lithos_store_orders as so

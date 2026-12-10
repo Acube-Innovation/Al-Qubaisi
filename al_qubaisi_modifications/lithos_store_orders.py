@@ -1282,10 +1282,7 @@ def close_store_purchase_order(doc):
 
 
 def receipt_lines(doc, order):
-	"""The LithosPOS order's lines, with the quantities the store confirmed in ERPNext.
-
-	PATCH replaces the order's lines, so every line is sent, with its id; one that nothing
-	arrived for is sent with qty 0 rather than left out, which would delete it."""
+	"""The LithosPOS order's lines, with the quantities the store confirmed in ERPNext (0: nothing came)."""
 	by_line = {row.line_id: row for row in doc.items if row.line_id}
 	by_item = {(row.lithos_item_id, row.variant_id or ""): row for row in doc.items}
 	lines = []
@@ -1298,7 +1295,7 @@ def receipt_lines(doc, order):
 				"id": cint(line.line_id) if str(line.line_id).isdigit() else line.line_id,
 				"itemId": cint(line.item_id),
 				"variantId": cint(line.variant_id),
-				"qty": qty,
+				"recivedQty": qty,
 				"rate": rate,
 				"taxableAmount": flt(qty * rate, 2),
 			}
@@ -1325,9 +1322,9 @@ def push_receipt(doc, client=None):
 		return
 	if order.lines is None:
 		raise LithosAPIError(200, "unexpected_shape", _("Order {0} came back without lines.").format(order.id))
-	client.update_purchase_order(doc.lithos_po_id, {"items": receipt_lines(doc, order)})
+	# shortcut: recivedQty is a delta, so an order the store part-received in LithosPOS would count twice; read its received lines first if stores ever do that.
 	client.receive_purchase_order(
-		doc.lithos_po_id, doc.supplier_invoice_no or doc.sales_order, doc.received_on or today()
+		doc.lithos_po_id, doc.supplier_invoice_no or doc.sales_order, receipt_lines(doc, order)
 	)
 	doc.lithos_receipt = RECEIPT_SENT
 	doc.lithos_receipt_message = None
