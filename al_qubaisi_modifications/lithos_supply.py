@@ -64,7 +64,11 @@ def get_supply_customer(branch, company):
 def valuation_rate(item_code, company, warehouse=None):
 	# The internal helper: the whitelisted one checks the user's warehouse permissions,
 	# and a supply priced at cost must not depend on who saves the order.
-	from erpnext.stock.get_item_details import _get_valuation_rate
+	# Older ERPNext has only get_valuation_rate, with no permission check: the same helper.
+	try:
+		from erpnext.stock.get_item_details import _get_valuation_rate
+	except ImportError:
+		from erpnext.stock.get_item_details import get_valuation_rate as _get_valuation_rate
 
 	return flt((_get_valuation_rate(item_code, company, warehouse) or {}).get("valuation_rate"))
 
