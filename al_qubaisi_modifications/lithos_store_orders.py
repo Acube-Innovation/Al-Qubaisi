@@ -16,8 +16,10 @@
    (a note on the order).
 3. The factory delivers and invoices as today. Submitting the Sales Invoice drafts the
    outlet's Purchase Invoice against the store's Purchase Order (lithos_supply).
-4. The store counts what arrived and submits that Purchase Invoice, editing quantities first if
-   less came; that brings the stock into the store's warehouse. Once every invoice of the order
+4. The store confirms what arrived; nothing is submitted for it. Either it receives the PO in
+   LithosPOS with the quantities that came (the usual way: the next pull submits the draft
+   Purchase Invoice with those quantities), or it submits the draft in ERPNext, editing quantities
+   first if less came. Either brings the stock into the store's warehouse. Once every invoice of the order
    is confirmed, the received quantities are written onto the LithosPOS order and it is received
    there, which raises the store's stock in LithosPOS.
 
@@ -926,54 +928,13 @@ def cancel_store_purchase_order(order, so):
 
 
 def sales_invoice_on_submit(doc, method=None):
-	"""After the outlet's Purchase Invoice is drafted: an order already received can be finished,
-	and any other store order's Purchase Invoice is submitted with the factory's invoice."""
-	submit = False
+	"""An order the store already received in LithosPOS can be finished now its Purchase Invoice exists.
+	Any other store order's Purchase Invoice stays a draft until the store confirms what arrived:
+	Receive PO in LithosPOS (picked up by the next pull) or submitting the draft in ERPNext."""
 	for sales_order in {row.sales_order for row in doc.items if row.sales_order}:
 		name = frappe.db.get_value("Sales Order", sales_order, "custom_lithos_store_order")
-		if not name:
-			continue
-		if frappe.db.get_value("Lithos Store Order", name, "status") == RECEIVED_IN_LITHOS:
+		if name and frappe.db.get_value("Lithos Store Order", name, "status") == RECEIVED_IN_LITHOS:
 			enqueue_receive(name)
-		else:
-			submit = True
-	if submit and not doc.is_return:
-		submit_store_invoices(doc)
-
-
-def submit_store_invoices(invoice):
-	"""The store only orders in LithosPOS: what the factory invoices, the store receives.
-
-	Its Purchase Invoice on_submit then receives the order in LithosPOS. A failure never stops
-	the factory's invoice: the draft stays for the store to submit."""
-	submitter = frappe.session.user
-	for name in frappe.get_all(
-		"Purchase Invoice",
-		filters={"inter_company_invoice_reference": invoice.name, "docstatus": 0},
-		pluck="name",
-	):
-		frappe.db.savepoint("lithos_store_pi")
-		frappe.set_user("Administrator")  # the factory user may see nothing of the outlet company
-		try:
-			pi = frappe.get_doc("Purchase Invoice", name)
-			pi.submit()
-			pi.add_comment("Comment", _("Submitted when {0} submitted {1}.").format(submitter, invoice.name))
-		except Exception as e:
-			frappe.db.rollback(save_point="lithos_store_pi")
-			frappe.log_error(
-				title=f"Store Purchase Invoice not submitted ({name})",
-				message=frappe.get_traceback(with_context=True),
-				reference_doctype="Purchase Invoice",
-				reference_name=name,
-			)
-			invoice.add_comment(
-				"Comment",
-				_("The store's Purchase Invoice {0} was left as a draft: {1}").format(
-					frappe.get_desk_link("Purchase Invoice", name), strip_html(str(e))[:300]
-				),
-			)
-		finally:
-			frappe.set_user(submitter)
 
 
 def enqueue_receive(name):
