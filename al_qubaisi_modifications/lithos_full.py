@@ -64,6 +64,7 @@ MAX_PAGES = 50
 
 # purchStatus on a purchase order
 PURCH_DRAFT, PURCH_PARTIAL, PURCH_RECEIVED = 0, 1, 2
+TYPE_RETURN = "1"  # Type on a row of the transactions view: 0 purchase, 1 purchase return
 
 
 def callback_url():
@@ -269,6 +270,23 @@ class FullClient:
 			includeVoided="true",
 		)
 
+	def purchase_transactions(self, store_id, supplier_id, from_date, to_date):
+		"""The supplier's transactions view: purchases and purchase returns, each row with a Type."""
+		return self.paged(
+			"purchase-orders",
+			storeId=str(store_id) if store_id else None,
+			supplierId=str(supplier_id),
+			fromDate=str(from_date),
+			toDate=str(to_date),
+			includeVoided="true",
+			transactions="true",
+		)
+
+	def purchase_returns(self, store_id, supplier_id, from_date, to_date):
+		"""Goods sent back to one supplier. Read only: the API has no way to make a return."""
+		rows = self.purchase_transactions(store_id, supplier_id, from_date, to_date)
+		return [row for row in rows if text(pick(row, "type")) == TYPE_RETURN]
+
 	def purchase_order(self, po_id):
 		body = self.get(f"purchase-orders/{po_id}")
 		data = data_of(body)
@@ -372,6 +390,22 @@ def normalise_line(raw):
 		qty=flt(pick(raw, "qty", "quantity", default=0)),
 		rate=flt(pick(raw, "rate", default=0)),
 	)
+
+
+def normalise_return(raw):
+	"""A purchase return from the transactions view. LithosPOS does not document its keys: check them
+	against the first real one (Test Store Orders lists them) and tighten this."""
+	order = normalise_order(raw)
+	lines = pick(raw, "items", "lines", "details", "returnItems", "purchaseItems", "purchaseDetails")
+	order.raw = raw
+	order.id = text(pick(raw, "purchReturnId", "purchaseReturnId", "returnId", "id"))
+	order.return_no = text(pick(raw, "returnNo", "purchReturnNo", "invoNo", "orderNo"))
+	order.po_id = text(pick(raw, "purchId", "purchaseId", "purchaseOrderId", "poId", "orderId"))
+	order.lines = [normalise_line(line) for line in lines or [] if isinstance(line, dict)]
+	for line, source in zip(order.lines, [line for line in lines or [] if isinstance(line, dict)], strict=True):
+		# A quantity named as returned wins over a plain qty, which may be what was bought.
+		line.qty = abs(flt(pick(source, "returnQty", "returnedQty", "retQty", default=line.qty)))
+	return order
 
 
 def normalise_item(raw, variant_id=None):
@@ -497,5 +531,25 @@ def test_store_orders():
 				),
 				title=_("Store orders test failed"),
 			)
-		result.append({"store": store, "orders": len(orders)})
+		result.append({"store": store, "orders": len(orders), **returns_seen(client, settings, store)})
 	return {"merchant_id": client.merchant_id, "stores": result}
+
+
+def returns_seen(client, settings, store):
+	"""Whether LithosPOS lists this store's returns, and the names (not values) of what one holds."""
+	from frappe.utils import add_days, today
+
+	try:
+		rows = client.purchase_transactions(store, settings.factory_supplier_id, add_days(today(), -31), today())
+	except LithosAPIError as e:
+		return {"returns": None, "returns_note": str(e)}
+	if rows and all(pick(row, "type") is None for row in rows):
+		return {"returns": None, "returns_note": _("LithosPOS did not say which rows are returns")}
+	returns = [row for row in rows if text(pick(row, "type")) == TYPE_RETURN]
+	if not returns:
+		return {"returns": 0}
+	row = returns[0]
+	fields = list(row) + [f"{k}[].{f}" for k, v in row.items() if isinstance(v, list) and v and isinstance(v[0], dict) for f in v[0]]
+	readable = normalise_return(row)
+	note = _("items can be read") if readable.lines else _("no items in the list: returns would be held")
+	return {"returns": len(returns), "returns_note": f"{note}. {', '.join(fields)}"}

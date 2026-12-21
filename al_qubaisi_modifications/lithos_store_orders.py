@@ -255,6 +255,11 @@ def _pull_all(settings, client):
 	):
 		push_receipt_safely(name, puller.client)
 
+	# Goods sent back, once the orders they were bought on are up to date.
+	from al_qubaisi_modifications.lithos_store_returns import pull_returns
+
+	pull_returns(puller, stores_to_pull(settings, puller.merchant_id))
+
 	notify_new_drafts(settings, puller.created)
 
 

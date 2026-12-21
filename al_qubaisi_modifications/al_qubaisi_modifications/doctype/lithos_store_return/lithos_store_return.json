@@ -1,0 +1,235 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-21 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "in_create": 1,
+ "field_order": [
+  "lithos_return_id",
+  "return_no",
+  "store",
+  "outlet_company",
+  "branch",
+  "col_break_order",
+  "status",
+  "store_order",
+  "return_date",
+  "sec_items",
+  "items",
+  "sec_log",
+  "message",
+  "col_break_log",
+  "last_pulled",
+  "lines_hash",
+  "sec_raw",
+  "raw"
+ ],
+ "fields": [
+  {
+   "fieldname": "lithos_return_id",
+   "fieldtype": "Data",
+   "label": "LithosPOS Return ID",
+   "read_only": 1,
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "return_no",
+   "fieldtype": "Data",
+   "label": "LithosPOS Return No",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "store",
+   "fieldtype": "Link",
+   "label": "Store",
+   "options": "Lithos Store",
+   "read_only": 1,
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "outlet_company",
+   "fieldtype": "Link",
+   "label": "Outlet Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Branch",
+   "options": "Branch",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_break_order",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Held\nWaiting for Factory\nReturned\nVoided\nFailed",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "default": "Held"
+  },
+  {
+   "fieldname": "store_order",
+   "fieldtype": "Link",
+   "label": "Store Order",
+   "options": "Lithos Store Order",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "The LithosPOS order the goods were bought on."
+  },
+  {
+   "fieldname": "return_date",
+   "fieldtype": "Date",
+   "label": "Return Date",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sec_items",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Lithos Store Return Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_log",
+   "fieldtype": "Section Break",
+   "label": "Last Pull"
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_break_log",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_pulled",
+   "fieldtype": "Datetime",
+   "label": "Last Pulled",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lines_hash",
+   "fieldtype": "Data",
+   "label": "Lines Hash",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "sec_raw",
+   "fieldtype": "Section Break",
+   "label": "LithosPOS Data",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "raw",
+   "fieldtype": "Code",
+   "label": "Return as LithosPOS Sent It",
+   "options": "JSON",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [
+  {
+   "link_doctype": "Delivery Note",
+   "link_fieldname": "custom_lithos_store_return",
+   "group": "Factory"
+  },
+  {
+   "link_doctype": "Sales Invoice",
+   "link_fieldname": "custom_lithos_store_return",
+   "group": "Factory"
+  },
+  {
+   "link_doctype": "Purchase Invoice",
+   "link_fieldname": "custom_lithos_store_return",
+   "group": "Store"
+  }
+ ],
+ "modified": "2026-12-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Al-Qubaisi Modifications",
+ "name": "Lithos Store Return",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "role": "System Manager",
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "role": "Lithos Manager",
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "role": "Sales Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "role": "Sales User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "role": "Stock Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "return_no",
+ "show_title_field_in_link": 0,
+ "track_changes": 1
+}
