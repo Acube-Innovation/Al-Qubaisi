@@ -167,8 +167,15 @@ doc_events = {
 		"on_submit": [
 			"al_qubaisi_modifications.lithos_supply.sales_invoice_on_submit",
 			"al_qubaisi_modifications.lithos_store_orders.sales_invoice_on_submit",
+			"al_qubaisi_modifications.store_returns.sales_invoice_on_submit",
 		],
 		"before_cancel": "al_qubaisi_modifications.lithos_supply.sales_invoice_before_cancel",
+	},
+	# Goods a store sends back to the factory (store_returns).
+	"Delivery Note": {
+		"before_submit": "al_qubaisi_modifications.store_returns.delivery_note_before_submit",
+		"on_submit": "al_qubaisi_modifications.store_returns.delivery_note_on_submit",
+		"before_cancel": "al_qubaisi_modifications.store_returns.delivery_note_before_cancel",
 	},
 	"Purchase Invoice": {
 		"on_submit": [

@@ -142,3 +142,16 @@ This app can use GitHub Actions for CI. The following workflows are configured:
 ### License
 
 mit
+
+### Store returns to the factory
+
+When a store sends goods back, the factory opens the original **Delivery Note**, uses **Create > Sales Return**, corrects the quantities to what was counted and submits. That one submit also submits:
+
+1. the factory's credit note, against its Sales Invoice, and
+2. the store's debit note (purchase return), against its Purchase Invoice, which takes the goods out of the store's stock.
+
+If either cannot be made, nothing is submitted and the reason is shown: for example the store has not submitted its Purchase Invoice, or no longer has the stock. Cancelling the return Delivery Note cancels both.
+
+A credit note made on its own from the Sales Invoice corrects money only; it moves no stock.
+
+The store also makes the return in LithosPOS, with the same quantities: ERPNext does not send returns there, or read them.
