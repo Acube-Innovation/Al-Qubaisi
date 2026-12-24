@@ -85,7 +85,7 @@
    "fieldtype": "Link",
    "label": "Store Order",
    "options": "Lithos Store Order",
-   "read_only": 1,
+   "read_only_depends_on": "eval:doc.lines_hash || !['Held', 'Failed'].includes(doc.status)",
    "in_list_view": 1,
    "description": "The LithosPOS order the goods were bought on."
   },
@@ -106,7 +106,7 @@
    "fieldtype": "Table",
    "label": "Items",
    "options": "Lithos Store Return Item",
-   "read_only": 1
+   "read_only_depends_on": "eval:doc.lines_hash || !['Held', 'Failed'].includes(doc.status)"
   },
   {
    "fieldname": "sec_log",
@@ -168,7 +168,7 @@
    "group": "Store"
   }
  ],
- "modified": "2026-12-21 12:00:00.000000",
+ "modified": "2026-12-24 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Al-Qubaisi Modifications",
  "name": "Lithos Store Return",

@@ -61,6 +61,19 @@ class TestReadReturns(FrappeTestCase):
 		client.purchase_transactions.side_effect = LithosAPIError(403, "partner.scope_denied", "no")
 		self.assertIsNone(returns_seen(client, conf, "102")["returns"])
 
+	def test_settings_check_opens_a_return_without_items(self):
+		client, conf = MagicMock(), frappe._dict(factory_supplier_id="77")
+		header = {"Type": 1, "Id": 301, "OrderNo": 8, "StoreId": 102}
+		client.purchase_transactions.return_value = [header]
+		client.purchase_order.return_value = {"orderNo": 9, "storeId": 102, "details": [{"Item": "Burger Bun"}]}
+		note = returns_seen(client, conf, "102")["returns_note"]
+		client.purchase_order.assert_called_once_with("301")
+		for part in ("OrderNo DIFFERENT", "StoreId same", "details[].Item"):
+			self.assertIn(part, note)
+		self.assertNotIn("Burger Bun", note)
+		client.purchase_order.side_effect = LithosAPIError(404, "not_found", "no such order")
+		self.assertIn("no such order", returns_seen(client, conf, "102")["returns_note"])
+
 
 class TestPullReturns(FrappeTestCase):
 	def pull(self, raws, from_date="2026-01-01"):
@@ -93,6 +106,29 @@ class TestPullReturns(FrappeTestCase):
 		puller, names = self.pull([RETURN], from_date=None)
 		puller.client.purchase_returns.assert_not_called()
 		self.assertEqual(names, [])
+
+
+class TestHeaderOnlyReturns(FrappeTestCase):
+	"""LithosPOS sends no items: what a person entered is only drafted when they press Try Again."""
+
+	def move_on(self, manual):
+		raw = {k: v for k, v in RETURN.items() if k != "items"}
+		doc = frappe._dict(status=sr.HELD, raw=frappe.as_json(raw), store="102", store_order="LSO-1")
+		with (
+			patch("frappe.get_doc", return_value=doc),
+			patch.object(sr, "documents", return_value=[]),
+			patch.object(sr, "delete_drafts"),
+			patch.object(sr, "set_lines") as set_lines,
+			patch.object(sr, "draft") as draft,
+		):
+			sr.move_on("LSR-1", puller=MagicMock(), manual=manual)
+		set_lines.assert_not_called()
+		self.assertEqual(doc.store_order, "LSO-1")
+		return draft.called
+
+	def test_drafted_by_a_person_only(self):
+		self.assertFalse(self.move_on(manual=False))
+		self.assertTrue(self.move_on(manual=True))
 
 
 class TestAllocate(FrappeTestCase):

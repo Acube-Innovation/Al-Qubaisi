@@ -12,9 +12,10 @@
    credit note and the store's debit note are then submitted with the counted quantities,
    together or not at all.
 
-LithosPOS documents that the view exists, not what its rows hold. ``normalise_return`` reads the
-likely keys; a return whose items or order cannot be read is Held with what LithosPOS sent kept
-on it, never guessed at. Returns are off until Pull Returns Dated From is set.
+Real rows (seen 2026-12-24) are headers only: no items, and an OrderNo that may be the return's own
+number. Such a return is Held until a person picks the Store Order, enters the items and presses
+Try Again; the pull never drafts it or touches what they entered. Should LithosPOS send items,
+``normalise_return`` reads them and the return is drafted by itself. Returns are off until Pull Returns Dated From is set.
 """
 
 import json
@@ -153,6 +154,11 @@ def record(puller, store, row):
 		void(doc)
 		doc.save(ignore_permissions=True)
 		return
+	if not row.lines:
+		if not exists:
+			doc.message = no_items()
+			doc.save(ignore_permissions=True)
+		return  # a person fills it in: saving it here would clash with their open form
 	new_hash = lines_hash(row.lines)
 	changed = exists and new_hash != doc.lines_hash
 	doc.lines_hash = new_hash
@@ -170,6 +176,12 @@ def record(puller, store, row):
 		except Hold as e:
 			frappe.db.rollback(save_point="lithos_return_draft")
 			doc.db_set({"status": HELD, "message": strip_html(str(e))[:500]})
+
+
+def no_items():
+	return _(
+		"LithosPOS sent no items for this return. Choose the Store Order, enter the items and quantities, save, then press Try Again."
+	)
 
 
 def find_order(merchant_id, store, row):
@@ -230,9 +242,11 @@ def move_on(name, puller=None, manual=False):
 	if counted:
 		settle(doc)
 		return
+	row = normalise_return(json.loads(doc.raw))
+	if not row.lines and not manual:
+		return  # entered by hand, perhaps only half of it yet: Try Again says it is ready
 	delete_drafts(doc)  # a debit note left from a draft return somebody deleted
-	if puller:
-		row = normalise_return(json.loads(doc.raw))
+	if puller and row.lines:
 		store = frappe.get_doc("Lithos Store", doc.store)
 		doc.store_order = find_order(puller.merchant_id, store, row)
 		set_lines(puller, doc, store, row.lines)
@@ -348,9 +362,11 @@ def by_document(takes, parent, line):
 def draft(doc):
 	"""The factory's return Delivery Note and the store's debit note, for the factory to count against."""
 	if not doc.items:
-		raise Hold(_("LithosPOS sent no items for this return. Make it by hand from the original documents."))
+		raise Hold(no_items())
 	if not doc.store_order:
 		raise Hold(_("The LithosPOS order it was returned from is not in ERPNext, or the return does not name it."))
+	if frappe.db.get_value("Lithos Store Order", doc.store_order, "store") != doc.store:
+		raise Hold(_("Store Order {0} is not an order of store {1}.").format(doc.store_order, doc.store))
 	unmapped = [row.lithos_item_name or row.lithos_item_id for row in doc.items if not row.item_code]
 	if unmapped:
 		raise Hold(_("Not mapped to an ERPNext item: {0}. Map them in the Lithos Item Workbench.").format(", ".join(unmapped)))

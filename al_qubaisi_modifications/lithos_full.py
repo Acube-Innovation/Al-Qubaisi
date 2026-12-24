@@ -393,8 +393,8 @@ def normalise_line(raw):
 
 
 def normalise_return(raw):
-	"""A purchase return from the transactions view. LithosPOS does not document its keys: check them
-	against the first real one (Test Store Orders lists them) and tighten this."""
+	"""A purchase return from the transactions view. LithosPOS does not document its keys.
+	Real rows (seen 2026-12-24) hold no items; the item keys here are likely ones, not seen yet."""
 	order = normalise_order(raw)
 	lines = pick(raw, "items", "lines", "details", "returnItems", "purchaseItems", "purchaseDetails")
 	order.raw = raw
@@ -549,7 +549,35 @@ def returns_seen(client, settings, store):
 	if not returns:
 		return {"returns": 0}
 	row = returns[0]
-	fields = list(row) + [f"{k}[].{f}" for k, v in row.items() if isinstance(v, list) and v and isinstance(v[0], dict) for f in v[0]]
 	readable = normalise_return(row)
-	note = _("items can be read") if readable.lines else _("no items in the list: returns would be held")
-	return {"returns": len(returns), "returns_note": f"{note}. {', '.join(fields)}"}
+	note = _("items can be read") if readable.lines else _("no items in the list: enter them on each Held return")
+	note = f"{note}. {', '.join(field_names(row))}"
+	if not readable.lines:
+		bought = next((r for r in rows if text(pick(r, "type")) == "0"), None)
+		note += f". {opened(client, _('Return opened by its Id'), row)}"
+		if bought:
+			note += f". {opened(client, _('A purchase opened by its Id'), bought)}"
+	return {"returns": len(returns), "returns_note": note}
+
+
+def field_names(row):
+	return list(row) + [
+		f"{k}[].{f}" for k, v in row.items() if isinstance(v, list) and v and isinstance(v[0], dict) for f in v[0]
+	]
+
+
+def opened(client, label, row):
+	"""What GET /purchase-orders/:id answers for a row of the transactions view: names, not values.
+
+	Returns and purchases may be numbered separately, so a return's id can open some other purchase:
+	say which header values agree with the row."""
+	try:
+		found = client.purchase_order(text(pick(row, "id")))
+	except LithosAPIError as e:
+		return f"{label}: {e}"
+	same = [
+		f"{key} {_('same') if text(pick(row, key)) == text(pick(found, key)) else _('DIFFERENT')}"
+		for key in ("OrderNo", "Date", "StoreId", "GrandAmount")
+		if pick(row, key) is not None and pick(found, key) is not None
+	]
+	return f"{label}: {', '.join(same) or _('nothing to compare')}; {', '.join(field_names(found))}"

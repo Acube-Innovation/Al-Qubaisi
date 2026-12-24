@@ -151,6 +151,8 @@ A store returns goods on a received purchase order in LithosPOS (Inventory > Pur
 2. The factory counts the goods, corrects the return Delivery Note and submits it.
 3. The factory's credit note and the store's debit note are submitted with the counted quantities.
 
-A return that cannot be matched is **Held** with the reason, and tried again on every pull.
+LithosPOS sends a return's number, date and totals, but not its items. Such a return is **Held**: a Lithos Manager opens it, picks the **Store Order**, enters the items and quantities (in the stock UOM), saves and presses **Try Again**. That makes the drafts of step 1. The pull does not change what was entered.
 
-To switch it on: make one return in LithosPOS, press **Store Orders > Test Store Orders** on LithosPOS Settings, and check that it says *items can be read*. Then set **Pull Returns Dated From**. LithosPOS does not document the fields of a return, so check the first one against LithosPOS before relying on it.
+A return that LithosPOS does send items for is drafted by itself. One that cannot be matched is **Held** with the reason, and tried again on every pull.
+
+To switch it on: make one return in LithosPOS, press **Store Orders > Test Store Orders** on LithosPOS Settings, and check that it counts the return. Then set **Pull Returns Dated From**. LithosPOS does not document the fields of a return, so check the first one against LithosPOS before relying on it.
