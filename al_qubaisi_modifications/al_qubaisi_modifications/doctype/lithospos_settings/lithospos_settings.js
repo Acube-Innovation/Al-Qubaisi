@@ -148,15 +148,7 @@ function add_store_order_buttons(frm) {
 									`<li>${__(
 										"Store {0}: {1} order(s) to the factory in the last 31 days",
 										[s.store, s.orders]
-									)}<br>${
-										s.returns === null
-											? __("Returns could not be read")
-											: __("{0} return(s) to the factory", [s.returns])
-									}${
-										s.returns_note
-											? ` · ${frappe.utils.escape_html(s.returns_note)}`
-											: ""
-									}</li>`
+									)}</li>`
 							)
 							.join("");
 						frappe.msgprint({
@@ -182,11 +174,6 @@ function add_store_order_buttons(frm) {
 		frm.add_custom_button(
 			__("Store Order List"),
 			() => frappe.set_route("List", "Lithos Store Order"),
-			__("Store Orders")
-		);
-		frm.add_custom_button(
-			__("Store Return List"),
-			() => frappe.set_route("List", "Lithos Store Return"),
 			__("Store Orders")
 		);
 	}

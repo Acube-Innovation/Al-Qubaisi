@@ -142,17 +142,3 @@ This app can use GitHub Actions for CI. The following workflows are configured:
 ### License
 
 mit
-
-### Store returns to the factory
-
-A store returns goods on a received purchase order in LithosPOS (Inventory > Purchase Orders > the order > Return). The 15-minute store order pull reads it with the same Full API app, through `GET /purchase-orders?transactions=true`. The API is read-only for returns: a return made in ERPNext does not reach LithosPOS.
-
-1. Each return becomes a **Lithos Store Return**, with a draft return Delivery Note in the factory and a draft debit note in the outlet company.
-2. The factory counts the goods, corrects the return Delivery Note and submits it.
-3. The factory's credit note and the store's debit note are submitted with the counted quantities.
-
-LithosPOS sends a return's number, date and totals, but not its items. Such a return is **Held**: a Lithos Manager opens it, picks the **Store Order**, enters the items and quantities (in the stock UOM), saves and presses **Try Again**. That makes the drafts of step 1. The pull does not change what was entered.
-
-A return that LithosPOS does send items for is drafted by itself. One that cannot be matched is **Held** with the reason, and tried again on every pull.
-
-To switch it on: make one return in LithosPOS, press **Store Orders > Test Store Orders** on LithosPOS Settings, and check that it counts the return. Then set **Pull Returns Dated From**. LithosPOS does not document the fields of a return, so check the first one against LithosPOS before relying on it.

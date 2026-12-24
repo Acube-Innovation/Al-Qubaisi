@@ -31,7 +31,6 @@
   "factory_warehouse",
   "factory_supplier_id",
   "store_orders_from_date",
-  "store_returns_from_date",
   "col_break_full",
   "full_auth_mode",
   "full_client_id",
@@ -217,13 +216,6 @@
    "mandatory_depends_on": "store_orders_enabled"
   },
   {
-   "fieldname": "store_returns_from_date",
-   "fieldtype": "Date",
-   "label": "Pull Returns Dated From",
-   "description": "Purchase returns to the factory dated from this day are pulled. Leave blank to pull none. Run Test Store Orders first to see that LithosPOS lists them.",
-   "depends_on": "store_orders_enabled"
-  },
-  {
    "fieldname": "col_break_full",
    "fieldtype": "Column Break"
   },
@@ -269,7 +261,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-21 12:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Al-Qubaisi Modifications",
  "name": "LithosPOS Settings",

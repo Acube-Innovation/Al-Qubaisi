@@ -170,12 +170,6 @@ doc_events = {
 		],
 		"before_cancel": "al_qubaisi_modifications.lithos_supply.sales_invoice_before_cancel",
 	},
-	# Goods a store returned in LithosPOS (lithos_store_returns).
-	"Delivery Note": {
-		"on_submit": "al_qubaisi_modifications.lithos_store_returns.delivery_note_on_submit",
-		"on_cancel": "al_qubaisi_modifications.lithos_store_returns.delivery_note_on_cancel",
-		"on_trash": "al_qubaisi_modifications.lithos_store_returns.delivery_note_on_trash",
-	},
 	"Purchase Invoice": {
 		"on_submit": [
 			"al_qubaisi_modifications.lithos_supply.purchase_invoice_on_submit",
