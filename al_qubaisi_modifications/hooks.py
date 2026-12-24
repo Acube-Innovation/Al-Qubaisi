@@ -50,7 +50,7 @@ doctype_js = {
 	"Payment Entry": "public/js/payment_entry.js",
 }
 # doctype_js = {"doctype" : "public/js/doctype.js"}
-# doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
+doctype_list_js = {"Delivery Note": "public/js/delivery_note_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 
@@ -173,7 +173,7 @@ doc_events = {
 	},
 	# Goods a store sends back to the factory (store_returns).
 	"Delivery Note": {
-		"before_submit": "al_qubaisi_modifications.store_returns.delivery_note_before_submit",
+		"before_validate": "al_qubaisi_modifications.store_returns.delivery_note_before_validate",
 		"on_submit": "al_qubaisi_modifications.store_returns.delivery_note_on_submit",
 		"before_cancel": "al_qubaisi_modifications.store_returns.delivery_note_before_cancel",
 	},

@@ -150,6 +150,8 @@ When a store sends goods back, the factory opens the original **Delivery Note**,
 1. the factory's credit note, against its Sales Invoice, and
 2. the store's debit note (purchase return), against its Purchase Invoice, which takes the goods out of the store's stock.
 
+If nobody knows the delivery, use **Store Return** in the Delivery Note list instead: choose the store's customer, enter the items, quantities and the factory warehouse, and submit. The return is then made against the store's latest receipts of each item, newest first. Items tracked by batch or serial number need the Delivery Note.
+
 If either cannot be made, nothing is submitted and the reason is shown: for example the store has not submitted its Purchase Invoice, or no longer has the stock. Cancelling the return Delivery Note cancels both.
 
 A credit note made on its own from the Sales Invoice corrects money only; it moves no stock.

@@ -3,7 +3,9 @@
 
 """Goods a store sends back to the factory.
 
-The factory submits a return Delivery Note against the delivery the goods came on. That submits the
+The factory submits a return Delivery Note, made from the delivery the goods came on or, when nobody
+knows it, with Store Return in the Delivery Note list: then the store's latest receipts of each item
+are returned from, newest first. That submits the
 factory's credit note and the store's debit note (stock out of the store) for the same quantities,
 all in one transaction: if either cannot be made, the return is not submitted. Cancelling the return
 Delivery Note cancels both.
@@ -15,7 +17,7 @@ from contextlib import contextmanager
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import flt, get_link_to_form
 
 from al_qubaisi_modifications.lithos_supply import outlet_company
 
@@ -35,23 +37,27 @@ def as_system():
 		frappe.set_user(user)
 
 
-def delivery_note_before_submit(doc, method=None):
-	if doc.is_return and outlet_company(doc.customer, doc.company):
-		doc.issue_credit_note = 0  # made below; ERPNext's own would credit the store twice
+def delivery_note_before_validate(doc, method=None):
+	if not (doc.is_return and outlet_company(doc.customer, doc.company)):
+		return
+	doc.issue_credit_note = 0  # made below; ERPNext's own would credit the store twice
+	for row in doc.items:
+		row.qty = -abs(flt(row.qty))  # ERPNext wants returns negative; people type what they counted
 
 
 def delivery_note_on_submit(doc, method=None):
 	if not (doc.is_return and outlet_company(doc.customer, doc.company)):
 		return
+	notices = len(frappe.local.message_log)
 	with as_system():
 		made = settle(doc)
+	del frappe.local.message_log[notices:]  # ERPNext's reconciliation hints, several per invoice
 	if made:
-		doc.add_comment(
-			"Comment",
-			_("Submitted with this return: {0}.").format(
-				", ".join(frappe.get_desk_link(d.doctype, d.name) for d in made)
-			),
+		message = _("Submitted with this return: {0}.").format(
+			", ".join(f"{_(d.doctype)} {get_link_to_form(d.doctype, d.name)}" for d in made)
 		)
+		doc.add_comment("Comment", message)
+		frappe.msgprint(message, title=_("Store return complete"), indicator="green")
 
 
 def delivery_note_before_cancel(doc, method=None):
@@ -65,6 +71,10 @@ def delivery_note_before_cancel(doc, method=None):
 
 def sales_invoice_on_submit(doc, method=None):
 	if doc.is_return and not doc.get(LINK) and outlet_company(doc.customer, doc.company):
+		for note in {row.delivery_note for row in doc.items if row.delivery_note}:
+			# ERPNext still offers Create > Credit Note on a return that already has one.
+			if credit := frappe.db.get_value("Sales Invoice", {LINK: note, "docstatus": 1}):
+				frappe.throw(_("Return {0} already has credit note {1}.").format(note, credit))
 		frappe.msgprint(
 			_(
 				"This credit note does not take goods out of the store's stock. If goods came back, cancel it and submit a return against the Delivery Note instead."
@@ -76,20 +86,25 @@ def sales_invoice_on_submit(doc, method=None):
 
 def settle(note):
 	"""Submit the credit notes and debit notes for a return Delivery Note. Returns them."""
+	key = "dn_detail" if note.return_against else "item_code"
 	wanted, items = {}, {}
 	for row in note.items:
-		if not row.dn_detail:
+		if not row.get(key):
 			frappe.throw(
-				_("Row {0}: {1} is not linked to the original delivery. Create the return from the Delivery Note.").format(
-					row.idx, row.item_code
+				_("Row {0}: {1} is not on Delivery Note {2}. Remove it, or use Store Return in the Delivery Note list.").format(
+					row.idx, row.item_code, note.return_against
 				)
 			)
-		wanted[row.dn_detail] = wanted.get(row.dn_detail, 0) + abs(flt(row.stock_qty))
-		items[row.dn_detail] = row.item_code
+		wanted[row.get(key)] = wanted.get(row.get(key), 0) + abs(flt(row.stock_qty))
+		items[row.get(key)] = row.item_code
 
-	lines, invoiced = received_lines(list(wanted))
-	# Goods never invoiced were never received by the store: only the factory's stock moves.
-	takes, over = allocate({line: qty for line, qty in wanted.items() if line in invoiced}, lines)
+	if note.return_against:
+		lines, invoiced = received_lines(list(wanted))
+		# Goods never invoiced were never received by the store: only the factory's stock moves.
+		wanted = {line: qty for line, qty in wanted.items() if line in invoiced}
+	else:
+		lines = [line for item_code, qty in wanted.items() for line in latest_lines(note, item_code, qty)]
+	takes, over = allocate(wanted, lines, "dn_line" if note.return_against else "item_code")
 	if over:
 		frappe.throw(
 			_("More returned than the store received and has not sent back yet: {0}.").format(
@@ -113,54 +128,97 @@ def received_lines(dn_lines):
 	for sold in frappe.get_all(
 		"Sales Invoice Item",
 		filters={"dn_detail": ("in", dn_lines), "docstatus": 1, "qty": (">", 0)},
-		fields=["name", "parent", "dn_detail"],
+		fields=["name", "parent", "dn_detail", "item_code", "stock_qty"],
 		order_by="creation, idx",
 	):
 		invoiced.add(sold.dn_detail)
+		for line in purchase_lines(sold):
+			if not line.docstatus:
+				frappe.throw(
+					_("The store has not submitted Purchase Invoice {0} for these goods yet. Submit it first, then this return.").format(
+						line.purchase_invoice
+					)
+				)
+			lines.append(line)
+	return lines, invoiced
+
+
+def latest_lines(note, item_code, qty):
+	"""The store's latest receipts of an item, newest first, as many as it takes to cover ``qty``."""
+	if any(frappe.get_cached_value("Item", item_code, ["has_batch_no", "has_serial_no"])):
+		frappe.throw(
+			_("{0} is tracked by batch or serial number: make its return from the Delivery Note it came on.").format(item_code)
+		)
+	invoice, row = frappe.qb.DocType("Sales Invoice"), frappe.qb.DocType("Sales Invoice Item")
+	sold_lines = (
+		frappe.qb.from_(row)
+		.inner_join(invoice)
+		.on(row.parent == invoice.name)
+		.select(row.name, row.parent, row.dn_detail, row.item_code, row.stock_qty)
+		.where(
+			(invoice.docstatus == 1)
+			& (invoice.is_return == 0)
+			& (invoice.customer == note.customer)
+			& (invoice.company == note.company)
+			& (invoice.posting_date <= note.posting_date)
+			& (row.item_code == item_code)
+		)
+		.orderby(invoice.posting_date, invoice.creation, order=frappe.qb.desc)
+		.orderby(row.idx)
+	).run(as_dict=True)
+	lines = []
+	for sold in sold_lines:
+		for line in purchase_lines(sold):
+			if line.docstatus and line.left > 0:
+				lines.append(line)
+				qty -= line.left
+		if flt(qty, 6) <= 0:
+			break
+	return lines
+
+
+def purchase_lines(sold):
+	"""What the store booked in for a Sales Invoice line, and how much of it can still go back."""
+	credit_left = flt(sold.stock_qty) - returned_already("Sales Invoice", sold.name)
+	return [
+		frappe._dict(
+			docstatus=row.docstatus,
+			item_code=sold.item_code,
+			dn_line=sold.dn_detail,
+			sales_invoice=sold.parent,
+			si_line=sold.name,
+			purchase_invoice=row.parent,
+			pi_line=row.name,
+			left=min(credit_left, flt(row.stock_qty) - returned_already("Purchase Invoice", row.name)),
+		)
 		for row in frappe.get_all(
 			"Purchase Invoice Item",
 			filters={"sales_invoice_item": sold.name, "docstatus": ("<", 2), "qty": (">", 0)},
 			fields=["name", "parent", "docstatus", "stock_qty"],
 			order_by="creation, idx",
-		):
-			if not row.docstatus:
-				frappe.throw(
-					_("The store has not submitted Purchase Invoice {0} for these goods yet. Submit it first, then this return.").format(
-						row.parent
-					)
-				)
-			lines.append(
-				frappe._dict(
-					dn_line=sold.dn_detail,
-					sales_invoice=sold.parent,
-					si_line=sold.name,
-					purchase_invoice=row.parent,
-					pi_line=row.name,
-					left=flt(row.stock_qty) - returned_already(row.name),
-				)
-			)
-	return lines, invoiced
+		)
+	]
 
 
-def returned_already(pi_line):
+def returned_already(doctype, line):
 	rows = frappe.get_all(
-		"Purchase Invoice Item", filters={"purchase_invoice_item": pi_line, "docstatus": 1}, pluck="stock_qty"
+		f"{doctype} Item", filters={ORIGINAL_LINE[doctype]: line, "docstatus": 1}, pluck="stock_qty"
 	)
 	return sum(abs(flt(qty)) for qty in rows)
 
 
-def allocate(wanted, lines):
-	"""Spread {Delivery Note line: quantity} over received lines. Returns (takes, what is left over)."""
+def allocate(wanted, lines, key):
+	"""Spread quantities over received lines whose ``key`` matches. Returns (takes, what is left over)."""
 	takes, over = [], {}
-	for dn_line, qty in wanted.items():
+	for value, qty in wanted.items():
 		for line in lines:
-			take = min(flt(qty), max(line.left, 0)) if line.dn_line == dn_line else 0
+			take = min(flt(qty), max(line.left, 0)) if line[key] == value else 0
 			if flt(take, 6) > 0:
 				line.left -= take
 				qty -= take
 				takes.append((line, take))
 		if flt(qty, 6) > 0:
-			over[dn_line] = flt(qty, 6)
+			over[value] = flt(qty, 6)
 	return takes, over
 
 
